@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Liquid Glass — CSS + SVG refraction demo</title>
+<!--
+  Liquid Glass for the Web — demo.
+  Refraction engine: Hyalite 0.5.0 (MIT) (c) 2026 VII-Cae (VII), https://github.com/VII-Cae/hyalite--liquid-glass
+  Approach inspired by Vuslat-Y/liquid-glass-room (non-commercial tutorial); no code from it is included here.
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/liquid-glass.css">
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 18px;
+  background: radial-gradient(ellipse at 20% 10%, #2a3142 0%, transparent 55%), radial-gradient(ellipse at 85% 90%, #3a2b38 0%, transparent 50%), #14161c;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #1c2a35;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.phone {
+  position: relative; width: min(100%, 420px);
+  height: min(860px, calc(100vh - 36px));
+  height: min(860px, calc(100dvh - 36px));
+  min-height: 560px; overflow: hidden; border-radius: 38px; background: #f2e9ef;
+  box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08);
+}
+.wallpaper { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; user-select: none; }
+.stage { position: relative; z-index: 1; height: 100%; padding: 20px 18px 16px; display: flex; flex-direction: column; gap: 13px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.stage::-webkit-scrollbar { display: none; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; letter-spacing: .3px; text-shadow: 0 1px 0 rgba(255,255,255,.55); }
+.brand-mark { width: 20px; height: 20px; border-radius: 7px; background: linear-gradient(145deg, #ffffff, #d6e2f2 55%, #f3d7e4); box-shadow: inset 0 1px 0 #fff, 0 6px 12px rgba(35,45,60,.18); }
+.mode { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 13px; font-size: 12px; font-weight: 600; letter-spacing: .25px; border-radius: 999px; border: 1px solid rgba(255,255,255,.72); background: linear-gradient(155deg, rgba(255,255,255,.74), rgba(255,255,255,.42) 48%, rgba(255,255,255,.58)); box-shadow: inset 0 1.3px 0 rgba(255,255,255,.96), inset 0 -1px 0 rgba(255,255,255,.7), 0 0 12px rgba(255,255,255,.35), 0 8px 18px rgba(10,20,28,.22); -webkit-backdrop-filter: blur(4px) saturate(1.1); backdrop-filter: blur(4px) saturate(1.1); text-shadow: none; }
+.mode[disabled] { opacity: .7; cursor: default; }
+.mode-dot { width: 7px; height: 7px; border-radius: 50%; background: #27394a; box-shadow: 0 0 8px rgba(255,255,255,.9); }
+.mode[aria-pressed="false"] .mode-dot { opacity: .3; box-shadow: none; }
+h1 { margin: 3px 0 0; font-size: 30px; line-height: 1.05; font-weight: 600; letter-spacing: -.8px; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+.lede { margin: 5px 0 0; max-width: 330px; font-size: 12px; line-height: 1.55; letter-spacing: .1px; color: rgba(28,42,53,.82); text-shadow: 0 1px 0 rgba(255,255,255,.55); }
+.lede code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; }
+.note { padding: 15px 16px 12px; }
+.note-head { display: flex; align-items: center; gap: 10px; }
+.avatar { width: 36px; height: 36px; border-radius: 50%; flex: none; display: grid; place-items: center; background: linear-gradient(145deg, #f6dfe7, #d5a5b6 60%, #8f6d80); box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 4px 10px rgba(20,30,40,.18); font-size: 16px; }
+.note-name { font-size: 13.5px; font-weight: 650; letter-spacing: .25px; line-height: 1.2; }
+.note-sub { margin-top: 2px; font-size: 10px; opacity: .66; letter-spacing: .2px; }
+.rule { margin: 11px 2px 10px; border-top: .5px solid rgba(15,25,35,.14); }
+.note-body { margin: 0; font-size: 12.5px; line-height: 1.62; letter-spacing: .2px; }
+.note-icons { display: flex; align-items: center; gap: 16px; margin-top: 8px; padding-top: 8px; border-top: .5px solid rgba(15,25,35,.12); font-size: 13px; color: rgba(28,42,53,.72); }
+.note-icons .grow { flex: 1; }
+.pill-row { display: flex; gap: 12px; }
+.stat { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; padding: 8px 14px; }
+.stat .stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.stat .k { font-size: 13px; font-weight: 650; letter-spacing: .2px; white-space: nowrap; }
+.stat .v { font-size: 9.5px; opacity: .65; letter-spacing: .2px; white-space: nowrap; }
+.stat .glyph { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; border: 2px solid rgba(28,42,53,.55); font-size: 8px; font-weight: 650; }
+.player { padding: 13px 15px 11px; display: grid; grid-template-columns: 46px 1fr; column-gap: 13px; row-gap: 8px; align-items: center; }
+.cover { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; background: linear-gradient(140deg, #f6d7e1, #c995a9 55%, #75566a); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 16px rgba(20,30,40,.22); color: #fff; font-size: 20px; }
+.meta { min-width: 0; }
+.track { font-size: 13.5px; font-weight: 650; letter-spacing: .15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artist { margin-top: 2px; font-size: 10.5px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.progress { grid-column: 1 / -1; display: flex; align-items: center; gap: 9px; font-size: 9px; opacity: .8; font-variant-numeric: tabular-nums; }
+.bar { flex: 1; height: 4px; border-radius: 4px; background: rgba(15,25,35,.14); overflow: hidden; }
+.bar i { display: block; width: 64%; height: 100%; border-radius: inherit; background: rgba(28,42,53,.72); }
+.controls { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 22px; }
+.controls span { width: 28px; height: 28px; display: grid; place-items: center; font-size: 15px; }
+.controls .playbtn { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(160deg, rgba(255,255,255,.9), rgba(255,255,255,.42)); box-shadow: inset 0 1px 0 #fff, inset 0 -4px 8px rgba(10,20,28,.08), 0 4px 12px rgba(0,0,0,.16), 0 0 0 .5px rgba(255,255,255,.7); font-size: 13px; }
+.bubbles { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.bubble { max-width: 82%; padding: 9px 14px; margin: 0; font-size: 12.5px; line-height: 1.5; letter-spacing: .15px; }
+.bubble--me { align-self: flex-end; }
+.orbs { display: flex; justify-content: center; gap: 20px; margin-top: 2px; }
+.orb { width: 52px; height: 52px; display: grid; place-items: center; font-size: 17px; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; padding-top: 2px; font-size: 9.5px; letter-spacing: .3px; color: rgba(28,42,53,.68); text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+.foot code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; }
+@media (max-width: 460px) {
+  body { padding: 0; }
+  .phone { width: 100%; height: 100vh; height: 100dvh; border-radius: 0; box-shadow: none; }
+  .stage { padding-top: max(18px, env(safe-area-inset-top)); padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+}
+</style>
+</head>
+<body>
+<main class="phone">
+  <img class="wallpaper" src="./assets/wallpaper.svg" alt="" aria-hidden="true">
+  <div class="stage">
+    <header class="top">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Liquid Glass</div>
+      <button class="mode" id="lgToggle" type="button" aria-pressed="true"><span class="mode-dot"></span><span id="lgModeLabel">Liquid</span></button>
+    </header>
+    <div>
+      <h1>Edges that bend.</h1>
+      <p class="lede">Real refraction with CSS <code>backdrop-filter</code>, an inline SVG displacement filter and a little JavaScript. The center stays clear; light pools on the top and bottom rims.</p>
+    </div>
+    <section class="lg-glass lg-panel note" aria-label="Sample note card">
+      <header class="note-head">
+        <span class="avatar" aria-hidden="true">✦</span>
+        <div><div class="note-name">Field notes</div><div class="note-sub">edges &amp; light</div></div>
+      </header>
+      <div class="rule"></div>
+      <p class="note-body">Only the glass in view is refracted. Once a card leaves the viewport, its filter is detached to keep the page light.</p>
+      <footer class="note-icons" aria-hidden="true"><span>♡</span><span>◌</span><span>▧</span><span class="grow"></span><span>♪</span></footer>
+    </section>
+    <div class="pill-row">
+      <div class="lg-glass lg-pill stat"><span class="glyph">18°</span><div class="stack"><span class="k">Overcast</span><span class="v">cool light</span></div></div>
+      <div class="lg-glass lg-pill stat"><span class="glyph">79%</span><div class="stack"><span class="k">Battery</span><span class="v">take it slow</span></div></div>
+    </div>
+    <section class="lg-glass lg-panel player" aria-label="Sample media card">
+      <div class="cover" aria-hidden="true">♪</div>
+      <div class="meta"><div class="track">Glass Waves</div><div class="artist">demo loop · 02:31</div></div>
+      <div class="progress"><span>02:31</span><div class="bar"><i></i></div><span>03:37</span></div>
+      <div class="controls" aria-hidden="true"><span>⏮</span><span class="playbtn">❚❚</span><span>⏭</span></div>
+    </section>
+    <div class="bubbles">
+      <p class="lg-glass lg-bubble bubble">The center stays clear. Only the edges bend.</p>
+      <p class="lg-glass lg-bubble lg-bubble--accent bubble bubble--me">That is the liquid part.</p>
+    </div>
+    <div class="orbs" aria-label="Round glass samples">
+      <button class="lg-glass lg-mini lg-circle orb" type="button" aria-label="Like">♥</button>
+      <button class="lg-glass lg-mini lg-circle orb" type="button" aria-label="Play">▶</button>
+    </div>
+    <footer class="foot"><span id="lgStatus">Preparing glass…</span><code>Hyalite 0.5.0 · MIT</code></footer>
+  </div>
+</main>
+<script src="./vendor/hyalite.js"></script>
+<script src="./src/liquid-glass.js"></script>
+<script>
+(function () {
+  var toggle = document.getElementById("lgToggle");
+  var label = document.getElementById("lgModeLabel");
+  var status = document.getElementById("lgStatus");
+  var glass;
+  function paint(on) {
+    if (!glass) return;
+    if (!glass.supported) {
+      toggle.disabled = true;
+      toggle.setAttribute("aria-pressed", "false");
+      label.textContent = "Frosted";
+      status.textContent = "CSS fallback: SVG refraction is not available here";
+      return;
+    }
+    toggle.setAttribute("aria-pressed", on ? "true" : "false");
+    label.textContent = on ? "Liquid" : "Frosted";
+    status.textContent = on ? "Liquid · visible glass only" : "Frosted · CSS blur fallback";
+  }
+  glass = LiquidGlass.init({
+    selector: ".lg-glass",
+    options: function (el) {
+      if (el.classList.contains("lg-pill")) return LiquidGlass.presets.pill;
+      if (el.classList.contains("lg-bubble")) return LiquidGlass.presets.bubble;
+      if (el.classList.contains("lg-mini")) return LiquidGlass.presets.mini;
+      return LiquidGlass.presets.panel;
+    },
+    onStateChange: paint
+  });
+  if (glass.supported) {
+    toggle.addEventListener("click", function () { glass.setEnabled(!glass.isEnabled()); });
+  }
+  paint(glass.isEnabled());
+})();
+</script>
+</body>
+</html>

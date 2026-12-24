@@ -1,0 +1,1349 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Liquid Glass — CSS + SVG refraction demo</title>
+<!--
+  Liquid Glass for the Web — demo.
+  Refraction engine: Hyalite 0.5.0 (MIT) (c) 2026 VII-Cae (VII), https://github.com/VII-Cae/hyalite--liquid-glass
+  Approach inspired by Vuslat-Y/liquid-glass-room (non-commercial tutorial); no code from it is included here.
+-->
+<link rel="icon" href="data:,">
+<style>
+/*
+ * liquid-glass.css — light glass surface, glowing top/bottom edges, CSS blur fallback.
+ * The element-level --hyalite / --hyalite-edge custom properties are written by Hyalite.
+ * Note: "backdrop-filter: url(...)" inside a parent that already has backdrop-filter
+ * is blocked by the browser. Keep glass elements out of other filtered ancestors.
+ */
+.lg-glass {
+  --lg-radius: 24px;
+  --lg-frost: blur(9px) saturate(1.12) brightness(1.02);
+  --lg-bg: linear-gradient(155deg, rgba(255,255,255,.60) 0%, rgba(255,255,255,.30) 48%, rgba(255,255,255,.46) 100%);
+  --lg-text: #1c2a35;
+  --lg-edge: inset 0 0 0 .5px rgba(255,255,255,.72);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--lg-radius);
+  border: 1px solid rgba(255,255,255,.58);
+  background: var(--lg-bg);
+  color: var(--lg-text);
+  text-shadow: 0 1px 0 rgba(255,255,255,.45);
+  -webkit-backdrop-filter: var(--hyalite, var(--lg-frost));
+  backdrop-filter: var(--hyalite, var(--lg-frost));
+  box-shadow:
+    var(--hyalite-edge, var(--lg-edge)),
+    0 0 18px rgba(255,255,255,.34),
+    0 18px 38px rgba(10,20,28,.30);
+}
+.lg-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,0) 34%),
+    linear-gradient(115deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.05) 18%, rgba(255,255,255,0) 36%);
+}
+.lg-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.98),
+    inset 0 -1.4px 0 rgba(255,255,255,.88),
+    inset 0 6px 10px -6px rgba(255,255,255,.98),
+    inset 0 -6px 10px -6px rgba(255,255,255,.86);
+}
+.lg-pill {
+  --lg-radius: 999px;
+  --lg-frost: blur(4px) saturate(1.12);
+  --lg-bg: linear-gradient(155deg, rgba(255,255,255,.70) 0%, rgba(255,255,255,.40) 48%, rgba(255,255,255,.56) 100%);
+}
+.lg-bubble {
+  --lg-radius: 22px;
+  --lg-frost: blur(3px) saturate(1.12);
+  --lg-bg: linear-gradient(155deg, rgba(255,255,255,.64) 0%, rgba(255,255,255,.36) 48%, rgba(255,255,255,.52) 100%);
+}
+.lg-bubble--accent {
+  --lg-bg: linear-gradient(155deg, rgba(204,226,250,.70) 0%, rgba(204,226,250,.42) 48%, rgba(204,226,250,.56) 100%);
+}
+.lg-mini {
+  --lg-radius: 18px;
+  --lg-frost: blur(4px) saturate(1.1);
+  --lg-bg: linear-gradient(155deg, rgba(255,255,255,.70) 0%, rgba(255,255,255,.40) 48%, rgba(255,255,255,.56) 100%);
+}
+.lg-circle { --lg-radius: 50%; }
+</style>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 18px;
+  background: radial-gradient(ellipse at 20% 10%, #2a3142 0%, transparent 55%), radial-gradient(ellipse at 85% 90%, #3a2b38 0%, transparent 50%), #14161c;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #1c2a35;
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.phone {
+  position: relative; width: min(100%, 420px);
+  height: min(860px, calc(100vh - 36px));
+  height: min(860px, calc(100dvh - 36px));
+  min-height: 560px; overflow: hidden; border-radius: 38px; background: #f2e9ef;
+  box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08);
+}
+.wallpaper { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; user-select: none; }
+.stage { position: relative; z-index: 1; height: 100%; padding: 20px 18px 16px; display: flex; flex-direction: column; gap: 13px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.stage::-webkit-scrollbar { display: none; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; letter-spacing: .3px; text-shadow: 0 1px 0 rgba(255,255,255,.55); }
+.brand-mark { width: 20px; height: 20px; border-radius: 7px; background: linear-gradient(145deg, #ffffff, #d6e2f2 55%, #f3d7e4); box-shadow: inset 0 1px 0 #fff, 0 6px 12px rgba(35,45,60,.18); }
+.mode { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 13px; font-size: 12px; font-weight: 600; letter-spacing: .25px; border-radius: 999px; border: 1px solid rgba(255,255,255,.72); background: linear-gradient(155deg, rgba(255,255,255,.74), rgba(255,255,255,.42) 48%, rgba(255,255,255,.58)); box-shadow: inset 0 1.3px 0 rgba(255,255,255,.96), inset 0 -1px 0 rgba(255,255,255,.7), 0 0 12px rgba(255,255,255,.35), 0 8px 18px rgba(10,20,28,.22); -webkit-backdrop-filter: blur(4px) saturate(1.1); backdrop-filter: blur(4px) saturate(1.1); text-shadow: none; }
+.mode[disabled] { opacity: .7; cursor: default; }
+.mode-dot { width: 7px; height: 7px; border-radius: 50%; background: #27394a; box-shadow: 0 0 8px rgba(255,255,255,.9); }
+.mode[aria-pressed="false"] .mode-dot { opacity: .3; box-shadow: none; }
+h1 { margin: 3px 0 0; font-size: 30px; line-height: 1.05; font-weight: 600; letter-spacing: -.8px; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+.lede { margin: 5px 0 0; max-width: 330px; font-size: 12px; line-height: 1.55; letter-spacing: .1px; color: rgba(28,42,53,.82); text-shadow: 0 1px 0 rgba(255,255,255,.55); }
+.lede code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; }
+.note { padding: 15px 16px 12px; }
+.note-head { display: flex; align-items: center; gap: 10px; }
+.avatar { width: 36px; height: 36px; border-radius: 50%; flex: none; display: grid; place-items: center; background: linear-gradient(145deg, #f6dfe7, #d5a5b6 60%, #8f6d80); box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 4px 10px rgba(20,30,40,.18); font-size: 16px; }
+.note-name { font-size: 13.5px; font-weight: 650; letter-spacing: .25px; line-height: 1.2; }
+.note-sub { margin-top: 2px; font-size: 10px; opacity: .66; letter-spacing: .2px; }
+.rule { margin: 11px 2px 10px; border-top: .5px solid rgba(15,25,35,.14); }
+.note-body { margin: 0; font-size: 12.5px; line-height: 1.62; letter-spacing: .2px; }
+.note-icons { display: flex; align-items: center; gap: 16px; margin-top: 8px; padding-top: 8px; border-top: .5px solid rgba(15,25,35,.12); font-size: 13px; color: rgba(28,42,53,.72); }
+.note-icons .grow { flex: 1; }
+.pill-row { display: flex; gap: 12px; }
+.stat { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; padding: 8px 14px; }
+.stat .stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.stat .k { font-size: 13px; font-weight: 650; letter-spacing: .2px; white-space: nowrap; }
+.stat .v { font-size: 9.5px; opacity: .65; letter-spacing: .2px; white-space: nowrap; }
+.stat .glyph { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; border: 2px solid rgba(28,42,53,.55); font-size: 8px; font-weight: 650; }
+.player { padding: 13px 15px 11px; display: grid; grid-template-columns: 46px 1fr; column-gap: 13px; row-gap: 8px; align-items: center; }
+.cover { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; background: linear-gradient(140deg, #f6d7e1, #c995a9 55%, #75566a); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 16px rgba(20,30,40,.22); color: #fff; font-size: 20px; }
+.meta { min-width: 0; }
+.track { font-size: 13.5px; font-weight: 650; letter-spacing: .15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artist { margin-top: 2px; font-size: 10.5px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.progress { grid-column: 1 / -1; display: flex; align-items: center; gap: 9px; font-size: 9px; opacity: .8; font-variant-numeric: tabular-nums; }
+.bar { flex: 1; height: 4px; border-radius: 4px; background: rgba(15,25,35,.14); overflow: hidden; }
+.bar i { display: block; width: 64%; height: 100%; border-radius: inherit; background: rgba(28,42,53,.72); }
+.controls { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 22px; }
+.controls span { width: 28px; height: 28px; display: grid; place-items: center; font-size: 15px; }
+.controls .playbtn { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(160deg, rgba(255,255,255,.9), rgba(255,255,255,.42)); box-shadow: inset 0 1px 0 #fff, inset 0 -4px 8px rgba(10,20,28,.08), 0 4px 12px rgba(0,0,0,.16), 0 0 0 .5px rgba(255,255,255,.7); font-size: 13px; }
+.bubbles { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.bubble { max-width: 82%; padding: 9px 14px; margin: 0; font-size: 12.5px; line-height: 1.5; letter-spacing: .15px; }
+.bubble--me { align-self: flex-end; }
+.orbs { display: flex; justify-content: center; gap: 20px; margin-top: 2px; }
+.orb { width: 52px; height: 52px; display: grid; place-items: center; font-size: 17px; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; padding-top: 2px; font-size: 9.5px; letter-spacing: .3px; color: rgba(28,42,53,.68); text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+.foot code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; }
+@media (max-width: 460px) {
+  body { padding: 0; }
+  .phone { width: 100%; height: 100vh; height: 100dvh; border-radius: 0; box-shadow: none; }
+  .stage { padding-top: max(18px, env(safe-area-inset-top)); padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+}
+</style>
+</head>
+<body>
+<main class="phone">
+  <img class="wallpaper" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MjAgOTMzIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJ4TWlkWU1pZCBzbGljZSI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImJhc2UiIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmRlOWYxIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iLjQ1IiBzdG9wLWNvbG9yPSIjZThlZGZiIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Y4ZjBlNCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0icGluayIgY3g9Ii41IiBjeT0iLjUiIHI9Ii41Ij4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmY5ZGJiIiBzdG9wLW9wYWNpdHk9Ii44MiIvPgogICAgICA8c3RvcCBvZmZzZXQ9Ii41NSIgc3RvcC1jb2xvcj0iI2ZmYjdjZCIgc3RvcC1vcGFjaXR5PSIuMzIiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmZiN2NkIiBzdG9wLW9wYWNpdHk9IjAiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImJsdWUiIGN4PSIuNSIgY3k9Ii41IiByPSIuNSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzhmYjZmZiIgc3RvcC1vcGFjaXR5PSIuNjYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIuNTUiIHN0b3AtY29sb3I9IiNhOWM2ZmYiIHN0b3Atb3BhY2l0eT0iLjI0Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2E5YzZmZiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJjcmVhbSIgY3g9Ii41IiBjeT0iLjUiIHI9Ii41Ij4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZlMGFhIiBzdG9wLW9wYWNpdHk9Ii44Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2ZmZTBhYSIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJmYWRlTGluZSIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjAiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmZmZmYiIHN0b3Atb3BhY2l0eT0iMCIvPgogICAgICA8c3RvcCBvZmZzZXQ9Ii4xNiIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIgc3RvcC1vcGFjaXR5PSIuNzgiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIuNzQiIHN0b3AtY29sb3I9IiNmZmZmZmYiIHN0b3Atb3BhY2l0eT0iLjY0Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJsaW5lQmx1ZSIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjAiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM3ZDlmZTgiIHN0b3Atb3BhY2l0eT0iMCIvPgogICAgICA8c3RvcCBvZmZzZXQ9Ii4yIiBzdG9wLWNvbG9yPSIjN2Q5ZmU4IiBzdG9wLW9wYWNpdHk9Ii42MiIvPgogICAgICA8c3RvcCBvZmZzZXQ9Ii43OCIgc3RvcC1jb2xvcj0iI2E5YmNmMiIgc3RvcC1vcGFjaXR5PSIuNDIiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYTliY2YyIiBzdG9wLW9wYWNpdHk9IjAiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImxpbmVSb3NlIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMCI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2U1OGFhNyIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iLjIyIiBzdG9wLWNvbG9yPSIjZTU4YWE3IiBzdG9wLW9wYWNpdHk9Ii41MiIvPgogICAgICA8c3RvcCBvZmZzZXQ9Ii44IiBzdG9wLWNvbG9yPSIjZjBhZWMxIiBzdG9wLW9wYWNpdHk9Ii4zNiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmMGFlYzEiIHN0b3Atb3BhY2l0eT0iMCIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxwYXR0ZXJuIGlkPSJkaWFnIiB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiIHBhdHRlcm5UcmFuc2Zvcm09InJvdGF0ZSgzMikiPgogICAgICA8bGluZSB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMjQiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIxLjEiIHN0cm9rZS1vcGFjaXR5PSIuNDIiLz4KICAgIDwvcGF0dGVybj4KICAgIDxwYXR0ZXJuIGlkPSJkb3RzIiB3aWR0aD0iMTUiIGhlaWdodD0iMTUiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8Y2lyY2xlIGN4PSIzIiBjeT0iMyIgcj0iMSIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIuNjIiLz4KICAgIDwvcGF0dGVybj4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iZG90RmFkZSIgY3g9Ii41IiBjeT0iLjUiIHI9Ii41Ij4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZmZmZmIiBzdG9wLW9wYWNpdHk9IjEiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIuNyIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIgc3RvcC1vcGFjaXR5PSIuNTUiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmZmZmZmIiBzdG9wLW9wYWNpdHk9IjAiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8bWFzayBpZD0iZG90TWFzayI+CiAgICAgIDxlbGxpcHNlIGN4PSIzMjIiIGN5PSI3NjAiIHJ4PSIxNTAiIHJ5PSIxNzAiIGZpbGw9InVybCgjZG90RmFkZSkiLz4KICAgIDwvbWFzaz4KICAgIDxmaWx0ZXIgaWQ9ImJsdXIzNCIgeD0iLTMwJSIgeT0iLTMwJSIgd2lkdGg9IjE2MCUiIGhlaWdodD0iMTYwJSI+PGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iMzQiLz48L2ZpbHRlcj4KICAgIDxmaWx0ZXIgaWQ9ImJsdXIxMCIgeD0iLTIwJSIgeT0iLTIwJSIgd2lkdGg9IjE0MCUiIGhlaWdodD0iMTQwJSI+PGZlR2F1c3NpYW5CbHVyIHN0ZERldmlhdGlvbj0iMTAiLz48L2ZpbHRlcj4KICA8L2RlZnM+CiAgPHJlY3Qgd2lkdGg9IjQyMCIgaGVpZ2h0PSI5MzMiIGZpbGw9InVybCgjYmFzZSkiLz4KICA8ZyBmaWx0ZXI9InVybCgjYmx1cjM0KSI+CiAgICA8ZWxsaXBzZSBjeD0iODAiIGN5PSIyMDAiIHJ4PSIxODAiIHJ5PSIyMjAiIGZpbGw9InVybCgjcGluaykiLz4KICAgIDxlbGxpcHNlIGN4PSIzNjAiIGN5PSI0ODAiIHJ4PSIxOTAiIHJ5PSIyNDAiIGZpbGw9InVybCgjYmx1ZSkiLz4KICAgIDxlbGxpcHNlIGN4PSIxNTAiIGN5PSI4MzAiIHJ4PSIyMzAiIHJ5PSIxOTAiIGZpbGw9InVybCgjY3JlYW0pIi8+CiAgICA8ZWxsaXBzZSBjeD0iMzYwIiBjeT0iMTIwIiByeD0iMTUwIiByeT0iMTYwIiBmaWxsPSIjYjhlZmU0IiBvcGFjaXR5PSIuNyIvPgogIDwvZz4KICA8cmVjdCB3aWR0aD0iNDIwIiBoZWlnaHQ9IjkzMyIgZmlsbD0idXJsKCNkaWFnKSIvPgogIDwhLS0gZmluZSBkb3QgdGV4dHVyZSBpbiBhIHNvZnQgb3ZhbCwgbG93ZXIgcmlnaHQgLS0+CiAgPHJlY3Qgd2lkdGg9IjQyMCIgaGVpZ2h0PSI5MzMiIGZpbGw9InVybCgjZG90cykiIG1hc2s9InVybCgjZG90TWFzaykiIG9wYWNpdHk9Ii42Ii8+CiAgPCEtLSBvcmJpdGFsIGdlb21ldHJ5LCB1cHBlciByaWdodCBhbmQgbG93ZXIgbGVmdCAtLT4KICA8ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiPgogICAgPGNpcmNsZSBjeD0iMzUwIiBjeT0iMTc2IiByPSI5MiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1vcGFjaXR5PSIuNiIvPgogICAgPGNpcmNsZSBjeD0iMzUwIiBjeT0iMTc2IiByPSI2OCIgc3Ryb2tlLXdpZHRoPSIxLjEiIHN0cm9rZS1vcGFjaXR5PSIuNDYiLz4KICAgIDxjaXJjbGUgY3g9IjM1MCIgY3k9IjE3NiIgcj0iNDQiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLW9wYWNpdHk9Ii4zNiIvPgogICAgPGNpcmNsZSBjeD0iMzUwIiBjeT0iMTc2IiByPSIxMTQiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLW9wYWNpdHk9Ii4yOCIgc3Ryb2tlLWRhc2hhcnJheT0iMS41IDciLz4KICAgIDxlbGxpcHNlIGN4PSIzNTAiIGN5PSIxNzYiIHJ4PSIxMzAiIHJ5PSI0NCIgdHJhbnNmb3JtPSJyb3RhdGUoLTI4IDM1MCAxNzYpIiBzdHJva2Utd2lkdGg9IjEiIHN0cm9rZS1vcGFjaXR5PSIuMzgiLz4KICAgIDxlbGxpcHNlIGN4PSIzNTAiIGN5PSIxNzYiIHJ4PSIxMzAiIHJ5PSI0NCIgdHJhbnNmb3JtPSJyb3RhdGUoMzYgMzUwIDE3NikiIHN0cm9rZS13aWR0aD0iLjkiIHN0cm9rZS1vcGFjaXR5PSIuMjQiIHN0cm9rZS1kYXNoYXJyYXk9IjIgNiIvPgogICAgPGNpcmNsZSBjeD0iNTIiIGN5PSI4NjIiIHI9IjEzMiIgc3Ryb2tlLXdpZHRoPSIxLjQiIHN0cm9rZS1vcGFjaXR5PSIuNDYiLz4KICAgIDxjaXJjbGUgY3g9IjUyIiBjeT0iODYyIiByPSIxMDYiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLW9wYWNpdHk9Ii4zNCIvPgogICAgPGNpcmNsZSBjeD0iNTIiIGN5PSI4NjIiIHI9Ijc4IiBzdHJva2Utd2lkdGg9IjEiIHN0cm9rZS1vcGFjaXR5PSIuMjYiIHN0cm9rZS1kYXNoYXJyYXk9IjEuNSA2Ii8+CiAgICA8ZWxsaXBzZSBjeD0iMzAwIiBjeT0iNzA2IiByeD0iMjAwIiByeT0iNzQiIHRyYW5zZm9ybT0icm90YXRlKC0xOCAzMDAgNzA2KSIgc3Ryb2tlLXdpZHRoPSIxLjIiIHN0cm9rZS1vcGFjaXR5PSIuMzYiLz4KICAgIDxlbGxpcHNlIGN4PSIzMDAiIGN5PSI3MDYiIHJ4PSIxNjAiIHJ5PSI1OCIgdHJhbnNmb3JtPSJyb3RhdGUoMjIgMzAwIDcwNikiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLW9wYWNpdHk9Ii4yOCIgc3Ryb2tlLWRhc2hhcnJheT0iMiA3Ii8+CiAgPC9nPgogIDwhLS0gbG9uZyBmbG93aW5nIGNvbnRvdXIgbGluZXMsIG1pZGRsZSAtLT4KICA8ZyBmaWxsPSJub25lIiBzdHJva2U9InVybCgjZmFkZUxpbmUpIiBzdHJva2UtbGluZWNhcD0icm91bmQiPgogICAgPHBhdGggZD0iTS0zMCA1NDggQyA3MCA0ODggMTU1IDYwMyAyNDUgNTQzIFMgMzgwIDQ2MyA0NTAgNTIzIiBzdHJva2Utd2lkdGg9IjEuNyIvPgogICAgPHBhdGggZD0iTS0zMCA1NzYgQyA3MCA1MTYgMTU1IDYzMSAyNDUgNTcxIFMgMzgwIDQ5MSA0NTAgNTUxIiBzdHJva2Utd2lkdGg9IjEuMiIgb3BhY2l0eT0iLjgyIi8+CiAgICA8cGF0aCBkPSJNLTMwIDYwNCBDIDcwIDU0NCAxNTUgNjU5IDI0NSA1OTkgUyAzODAgNTE5IDQ1MCA1NzkiIHN0cm9rZS13aWR0aD0iMSIgb3BhY2l0eT0iLjY2Ii8+CiAgICA8cGF0aCBkPSJNLTMwIDYzMiBDIDcwIDU3MiAxNTUgNjg3IDI0NSA2MjcgUyAzODAgNTQ3IDQ1MCA2MDciIHN0cm9rZS13aWR0aD0iMSIgb3BhY2l0eT0iLjUiLz4KICA8L2c+CiAgPCEtLSBsb3dlciBjb250b3VyIGJhbmQgLS0+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2ZhZGVMaW5lKSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj4KICAgIDxwYXRoIGQ9Ik0tMzAgNzkwIEMgODAgNzMwIDE2MCA4NDAgMjcwIDc3NSBTIDQwMCA3MDAgNDUwIDc1NSIgc3Ryb2tlLXdpZHRoPSIxLjQiLz4KICAgIDxwYXRoIGQ9Ik0tMzAgODIwIEMgODAgNzYwIDE2MCA4NzAgMjcwIDgwNSBTIDQwMCA3MzAgNDUwIDc4NSIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIuOCIvPgogICAgPHBhdGggZD0iTS0zMCA4NTAgQyA4MCA3OTAgMTYwIDkwMCAyNzAgODM1IFMgNDAwIDc2MCA0NTAgODE1IiBzdHJva2Utd2lkdGg9IjEiIG9wYWNpdHk9Ii42MiIvPgogIDwvZz4KICA8IS0tIGNvbG91ciBhY2NlbnQgc3dlZXBzIC0tPgogIDxnIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+CiAgICA8cGF0aCBkPSJNLTMwIDQ3MiBDIDkwIDQyMiAxMjIgMzAyIDI1MiAyODIgUyAzODIgMjA0IDQ2MCAxNTIiIHN0cm9rZT0idXJsKCNsaW5lQmx1ZSkiIHN0cm9rZS13aWR0aD0iMS41IiBvcGFjaXR5PSIuOCIvPgogICAgPHBhdGggZD0iTS0zMCA1MDAgQyAxMDAgNDUwIDEzNCAzMzAgMjY0IDMxMCBTIDM5NCAyMzIgNDYwIDE4MCIgc3Ryb2tlPSJ1cmwoI2xpbmVCbHVlKSIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIuNTUiLz4KICAgIDxwYXRoIGQ9Ik0tMzAgNzA0IEMgODAgNjI0IDE4MCA2NDYgMjYyIDU2NiBTIDM4MiA1MDIgNDYyIDQzMiIgc3Ryb2tlPSJ1cmwoI2xpbmVSb3NlKSIgc3Ryb2tlLXdpZHRoPSIxLjMiIG9wYWNpdHk9Ii43OCIvPgogICAgPHBhdGggZD0iTS0zMCA3MzAgQyA4MCA2NTAgMTgwIDY3MiAyNjIgNTkyIFMgMzgyIDUyOCA0NjIgNDU4IiBzdHJva2U9InVybCgjbGluZVJvc2UpIiBzdHJva2Utd2lkdGg9IjEiIG9wYWNpdHk9Ii41MiIvPgogIDwvZz4KICA8IS0tIGRvdHRlZCB0cmFpbHMgLS0+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtZGFzaGFycmF5PSIuMSAxNSI+CiAgICA8cGF0aCBkPSJNLTEwIDM4NCBDIDkwIDM0MiAxNzAgNDM2IDI2OCAzODYgUyAzOTAgMzIwIDQ0OCAzNTYiIHN0cm9rZS1vcGFjaXR5PSIuNjUiLz4KICAgIDxwYXRoIGQ9Ik0tMTAgNDQ2IEMgMTAwIDQwMiAxOTAgNDk4IDI5MCA0NTIgUyA0MDIgMzg4IDQ1MiA0MjAiIHN0cm9rZS1vcGFjaXR5PSIuNDQiLz4KICAgIDxwYXRoIGQ9Ik0tMTAgODgwIEMgODAgODQ2IDE5OCA5MDIgMzAwIDg2MiBTIDQxNiA4MDAgNDUwIDgyNiIgc3Ryb2tlLW9wYWNpdHk9Ii40MiIvPgogIDwvZz4KICA8IS0tIHRpbHRlZCBnbGFzcyBwYW5lcyAtLT4KICA8ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiPgogICAgPGcgdHJhbnNmb3JtPSJyb3RhdGUoMTIgMzA4IDY4MSkiIHN0cm9rZS1vcGFjaXR5PSIuNCI+CiAgICAgIDxyZWN0IHg9IjIzNiIgeT0iNTk0IiB3aWR0aD0iMTQ0IiBoZWlnaHQ9IjE3NiIgcng9IjMyIiBzdHJva2Utd2lkdGg9IjEuNCIvPgogICAgICA8cmVjdCB4PSIyNTEiIHk9IjYwOSIgd2lkdGg9IjExNCIgaGVpZ2h0PSIxNDYiIHJ4PSIyNiIgc3Ryb2tlLXdpZHRoPSIuOSIgc3Ryb2tlLW9wYWNpdHk9Ii4yOCIvPgogICAgPC9nPgogICAgPGcgdHJhbnNmb3JtPSJyb3RhdGUoLTExIDMzOCA3MTYpIiBzdHJva2Utb3BhY2l0eT0iLjMyIj4KICAgICAgPHJlY3QgeD0iMjkyIiB5PSI2NTAiIHdpZHRoPSI5NiIgaGVpZ2h0PSIxMzYiIHJ4PSIyNCIgc3Ryb2tlLXdpZHRoPSIxLjIiLz4KICAgIDwvZz4KICA8L2c+CiAgPGcgZmlsdGVyPSJ1cmwoI2JsdXIxMCkiPgogICAgPGNpcmNsZSBjeD0iNzAiIGN5PSI3NjIiIHI9IjM0IiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9Ii4yOCIvPgogICAgPGNpcmNsZSBjeD0iMzAwIiBjeT0iNDgwIiByPSI0NiIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIuMTYiLz4KICA8L2c+CiAgPCEtLSBzcGFya2xlcyAtLT4KICA8ZyBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9Ii44NSI+CiAgICA8cGF0aCBkPSJNOTYgNDIwIGwzIDggOCAzIC04IDMgLTMgOCAtMyAtOCAtOCAtMyA4IC0zeiIvPgogICAgPHBhdGggZD0iTTM2MCA3NjAgbDIuNCA2IDYgMi40IC02IDIuNCAtMi40IDYgLTIuNCAtNiAtNiAtMi40IDYgLTIuNHoiLz4KICAgIDxwYXRoIGQ9Ik0xNDIgNjQwIGwyIDUuNCA1LjQgMiAtNS40IDIgLTIgNS40IC0yIC01LjQgLTUuNCAtMiA1LjQgLTJ6IiBvcGFjaXR5PSIuNyIvPgogICAgPGNpcmNsZSBjeD0iNDgiIGN5PSI1NjAiIHI9IjIuMiIvPgogICAgPGNpcmNsZSBjeD0iMzg2IiBjeT0iMzMwIiByPSIxLjgiLz4KICAgIDxjaXJjbGUgY3g9IjE0MCIgY3k9IjEyMCIgcj0iMS42Ii8+CiAgICA8Y2lyY2xlIGN4PSIyMzAiIGN5PSI4NjAiIHI9IjIiLz4KICAgIDxjaXJjbGUgY3g9IjYwIiBjeT0iMzMwIiByPSIxLjQiLz4KICAgIDxjaXJjbGUgY3g9IjMzMCIgY3k9IjYwMCIgcj0iMS41IiBvcGFjaXR5PSIuNyIvPgogICAgPGNpcmNsZSBjeD0iMjYiIGN5PSI3MTAiIHI9IjEuNiIgb3BhY2l0eT0iLjciLz4KICA8L2c+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utb3BhY2l0eT0iLjUiIHN0cm9rZS13aWR0aD0iMSI+CiAgICA8cGF0aCBkPSJNMTkwIDE1MCBoMTAgTTE5NSAxNDUgdjEwIi8+CiAgICA8cGF0aCBkPSJNMzY2IDQ0OCBoOCBNMzcwIDQ0NCB2OCIvPgogICAgPHBhdGggZD0iTTIzMiA3OTAgaDggTTIzNiA3ODYgdjgiLz4KICA8L2c+CiAgPHRleHQgeD0iMjEwIiB5PSIyNTUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLCBzZXJpZiIgZm9udC1zaXplPSI2MiIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIuMyIgbGV0dGVyLXNwYWNpbmc9IjYiPmxpcXVpZDwvdGV4dD4KICA8dGV4dCB4PSIyMTAiIHk9IjMyNiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9Ikdlb3JnaWEsIHNlcmlmIiBmb250LXNpemU9IjYyIiBmaWxsPSIjZmZmZmZmIiBmaWxsLW9wYWNpdHk9Ii4xOCIgbGV0dGVyLXNwYWNpbmc9IjYiPmdsYXNzPC90ZXh0Pgo8L3N2Zz4=" alt="" aria-hidden="true">
+  <div class="stage">
+    <header class="top">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Liquid Glass</div>
+      <button class="mode" id="lgToggle" type="button" aria-pressed="true"><span class="mode-dot"></span><span id="lgModeLabel">Liquid</span></button>
+    </header>
+    <div>
+      <h1>Edges that bend.</h1>
+      <p class="lede">Real refraction with CSS <code>backdrop-filter</code>, an inline SVG displacement filter and a little JavaScript. The center stays clear; light pools on the top and bottom rims.</p>
+    </div>
+    <section class="lg-glass lg-panel note" aria-label="Sample note card">
+      <header class="note-head">
+        <span class="avatar" aria-hidden="true">✦</span>
+        <div><div class="note-name">Field notes</div><div class="note-sub">edges &amp; light</div></div>
+      </header>
+      <div class="rule"></div>
+      <p class="note-body">Only the glass in view is refracted. Once a card leaves the viewport, its filter is detached to keep the page light.</p>
+      <footer class="note-icons" aria-hidden="true"><span>♡</span><span>◌</span><span>▧</span><span class="grow"></span><span>♪</span></footer>
+    </section>
+    <div class="pill-row">
+      <div class="lg-glass lg-pill stat"><span class="glyph">18°</span><div class="stack"><span class="k">Overcast</span><span class="v">cool light</span></div></div>
+      <div class="lg-glass lg-pill stat"><span class="glyph">79%</span><div class="stack"><span class="k">Battery</span><span class="v">take it slow</span></div></div>
+    </div>
+    <section class="lg-glass lg-panel player" aria-label="Sample media card">
+      <div class="cover" aria-hidden="true">♪</div>
+      <div class="meta"><div class="track">Glass Waves</div><div class="artist">demo loop · 02:31</div></div>
+      <div class="progress"><span>02:31</span><div class="bar"><i></i></div><span>03:37</span></div>
+      <div class="controls" aria-hidden="true"><span>⏮</span><span class="playbtn">❚❚</span><span>⏭</span></div>
+    </section>
+    <div class="bubbles">
+      <p class="lg-glass lg-bubble bubble">The center stays clear. Only the edges bend.</p>
+      <p class="lg-glass lg-bubble lg-bubble--accent bubble bubble--me">That is the liquid part.</p>
+    </div>
+    <div class="orbs" aria-label="Round glass samples">
+      <button class="lg-glass lg-mini lg-circle orb" type="button" aria-label="Like">♥</button>
+      <button class="lg-glass lg-mini lg-circle orb" type="button" aria-label="Play">▶</button>
+    </div>
+    <footer class="foot"><span id="lgStatus">Preparing glass…</span><code>Hyalite 0.5.0 · MIT</code></footer>
+  </div>
+</main>
+<script>
+/*!
+ * hyalite v0.5.0 — real refraction "liquid glass" for the web.
+ * https://github.com/VII-Cae/hyalite--liquid-glass · MIT © 2026 VII-Cae (VII)
+ *
+ * How it works
+ *   The element is treated as a slab of glass with a bevelled edge. For its exact size and corner
+ *   radii we compute a displacement map (R = x offset, G = y offset, B = a signed edge profile),
+ *   feed it to an SVG filter, and let the browser bend whatever is *behind* the element through
+ *   `backdrop-filter: url(#…)`. The centre stays clear; the edge pulls the world inward, darkens
+ *   where it magnifies, and catches a line of light along the rim. Only Chromium runs SVG backdrop
+ *   filters; everywhere else the CSS fallback in `var(--hyalite, blur(6px))` takes over — and the
+ *   rim, which is CSS, still shows up.
+ *
+ * Usage
+ *   CSS:  .glass {
+ *           backdrop-filter: var(--hyalite, blur(6px));
+ *           -webkit-backdrop-filter: var(--hyalite, blur(6px));
+ *           box-shadow: var(--hyalite-edge, none);      ← the sharp rim, see `edge`
+ *         }
+ *   JS:   const w = Hyalite.watch(document.body, '.glass', { bevel: 24, thickness: 40 });  w.stop()
+ *         Hyalite.attach(el, opts) / Hyalite.detach(el) / Hyalite.refresh(el)
+ *         Hyalite.setOpts({ blur: 1 })      // retune everything, returns a Promise (a newer call cancels an older one)
+ *         Hyalite.info()                    // geometry, both map URLs, and the sampled edge profile of the last build
+ *         Hyalite.supported()               // true only where SVG backdrop filters really render (Chromium)
+ *         Hyalite.force(true|false|null)    // override that verdict; null goes back to sniffing
+ *
+ * Options (all clamped to sane ranges)
+ *   bevel        width of the bent zone along the edge, px. Clamped to half the short side — *not*
+ *                to the corner radius any more, so a circle can bend all the way to its centre
+ *   thickness    glass thickness, px — drives how far the edge pulls the backdrop inward
+ *   slope        cap on how fast the displacement decays, px/px. At 1 the sampling point stands
+ *                still (infinite stretch); above it the field *folds* — the same backdrop shows up
+ *                twice and the rim fills with the liquid swirls Apple's glass has. Folding also
+ *                rules out the two-pass anti-staircase (see `smooth`), so it wants blur and
+ *                dispersion to cover for it, and a bevel narrow enough to keep the mess contained
+ *   shape        'circle' | 'squircle' | 'lip' — the bevel's cross-section. squircle meets the slab
+ *                more gently than a quarter circle; lip is raised at the rim and dipped behind it,
+ *                which reverses the tilt in the middle and adds a second pair of light/dark bands
+ *   blur         frost in the centre, px (feGaussianBlur stdDeviation)
+ *   dispersion   chromatic aberration in *pixels* of channel separation — a material constant of the
+ *                glass, unrelated to how strong the lens is. `0` is a single pass and cheaper
+ *   shade        how much the edge darkens, 0–2. Two things at once, in the ratio they were tuned:
+ *                the caustic (the edge magnifies the backdrop, so its energy is spread thin) and
+ *                the Fresnel transmission loss. `0` leaves the refraction unshaded
+ *   rim          how much light the edge sends back, 0–4. A wide Fresnel sheen plus a tight
+ *                specular line, again in a fixed ratio. This is *inside* the filter — for the
+ *                pixel-sharp outer line see `edge`
+ *   edgeW        px — how far in the shading and the sheen reach. Absolute on purpose: the bright
+ *                line and the dark hairline under it are a pixel or two of real glass whatever the
+ *                bevel is, and scaling them with the bevel turns a wide rim into a grey band
+ *   sat          saturation inside the bevel ring, 0–3. Folding plus dispersion muddies the colour
+ *                along the rim; below 1 cleans it up. The centre is never touched. 1 = off (and the
+ *                seven filter nodes it costs are skipped)
+ *   edge         strength of the CSS rim written to `--hyalite-edge`, 0–2. Inset shadows on the
+ *                element itself, so they stay crisp where a filter-drawn line would not — and they
+ *                work in browsers that get no refraction at all. `0` writes `none`
+ *   light        light direction in degrees: 0 = straight above, positive = clockwise
+ *   smooth       px — blur that hides Chromium's nearest-neighbour staircase along the rim (rule 4).
+ *                Only the bevel ring sees it, never the centre. Ignored when the field folds
+ *                (`slope` > 1), where no two-pass split exists. `0` = one pass, no hiding
+ *   materialize  ms — on attach, ramp displacement, shade and rim from 0 (Apple's "materialize")
+ *   settle       ms — coalesce resizes: rebuild once, `settle` ms after the last size change. Until
+ *                then the browser stretches the current map over the new box (the filter region
+ *                follows the element), so the glass never drops out. 0 = live: the first change of a
+ *                burst rebuilds before that frame paints, then at most one rebuild per 90 ms while
+ *                the size keeps moving, and a last one once it stops. Live is right for anything that
+ *                grows in steps (a chat bubble); `settle` is for a box someone is dragging
+ *   self         true when the element uses `filter:` on itself instead of `backdrop-filter`
+ *                (displacement only: no blur, no dispersion, no shading — see notes)
+ *   onBuild(info) called after every *map* build (a filter rebuilt from a cached map does not build one)
+ *
+ * Rules learned the hard way (each one leaves a visible artifact if broken)
+ *   1. Past a decay slope of 1 the displacement folds. Until 0.4.0 that was forbidden; it is now an
+ *      option, because folding is where the liquid look comes from. It is still a cliff: the folded
+ *      zone has infinite stretch, so keep it inside a narrow bevel and cover it.
+ *   2. Direction is taken from a larger rounded rect (radius + bevel), so the turn from "pull down"
+ *      to "pull right" is spread along a longer arc — otherwise corners look like a ridge. That
+ *      widened radius is capped at *half the short side*: past it makeSDF's rounded-rect formula
+ *      stops holding (W/2 − R goes negative) and the gradient flips sign across the axes. A circle
+ *      sits exactly at the limit — before 0.3.1 it rendered with a cross-shaped seam.
+ *   3. Geometry scales, optics does not. The bevel and the displacement are proportions of the
+ *      element; the dispersion, the bright line and the dark band under it are fixed pixel counts.
+ *      Mixing the two is what turns a thick lens into a radial rainbow and a wide rim into grey mud.
+ *   4. Chromium samples the bent picture nearest-neighbour: Skia's displacement effect is pinned to
+ *      kNearest (skbug.com/40045448), so a 6.7× stretch at the rim copies every source pixel into a
+ *      6.7px block and any hard edge behind the glass turns into stairs. Where the field does not
+ *      fold it is split into two displacement passes of equal stretch that compose *exactly* to the
+ *      one-pass field (the inner table is the inverse of the outer one, not a halving), with a
+ *      `smooth`-px blur between them masked to the bevel ring. The centre is untouched.
+ *   5. The filter chain interpolates in sRGB, so a linear-light ratio has to be re-encoded before it
+ *      is multiplied in. Skipping that (^1/2.2) turns a caustic gain of 0.15 into a near-black
+ *      outline instead of a shade.
+ *   6. Never leave the glass on a resize. Until 0.4.0 the filter region was pinned to the size the
+ *      map was built for, so the moment a chat bubble grew a line Chromium painted it unfiltered,
+ *      and the "settle" mode papered over that with a plain blur plus a ramp back — which is a
+ *      lens → frost → lens flicker at every pause in a streaming reply. The region is now the
+ *      element's own box (objectBoundingBox), so between rebuilds the old map is merely stretched,
+ *      and the rebuild itself is a single-frame swap: a freshly built filter renders correctly on
+ *      its first frame, verified frame by frame.
+ *   7. Pin the blurred backdrop opaque before the dispersion sum. The backdrop a reference filter
+ *      receives ends at the element's box, so the blur fades the outermost rows to partial alpha,
+ *      and summing three premultiplied channel passes there clamps the alpha while tripling the
+ *      colour — a white hairline along the rim on the frames where the rim still samples its own
+ *      boundary (the start of a materialize ramp). One feColorMatrix that sets alpha to 1 keeps the
+ *      blurred colour and drops the fade; not applied in `self` mode, where the source is meant to
+ *      be translucent.
+ *
+ * Caching, in two levels
+ *   A *map* depends on geometry + bevel + thickness + slope + shape + shade + rim + edgeW + light;
+ *   a *filter* adds blur, dispersion, smooth and self. A map build always produces both PNGs (outer
+ *   and inner), so `smooth` can be toggled without a rebuild. So `setOpts({ blur })` rebuilds a
+ *   handful of DOM nodes and reuses every map. Map sizes are bucketed (≤ 2 % per side; elements up
+ *   to QZ_MIN px stay exact) so a column of chat bubbles a few pixels apart shares one map. The
+ *   radii are deliberately *not* rescaled to match — that would put the element's own width back
+ *   into the key and defeat the bucket; feImage squeezes the map by up to 2 % instead, which pulls
+ *   the outline in by under half a pixel at ordinary radii. Maps whose last user went away stay
+ *   warm (MAX_IDLE_MAPS of them), then go oldest-first.
+ *
+ * Notes
+ *   · The materialize ramp runs on a private clone of the shared filter, so animating one element
+ *     never touches another.
+ *   · `self` mode exists because the 3-pass dispersion sum is only valid for opaque sources.
+ *     On a translucent layer alpha is added three times and clamped, which darkens the colour.
+ *   · `--hyalite` and `--hyalite-edge` are inherited custom properties: consume them only on the
+ *     attached element.
+ *   · Maps for large elements are downsampled (MAX_MAP_PX); the field is smooth, feImage stretches
+ *     it back without visible loss. With four equal corners only one quadrant is computed and the
+ *     other three are mirrored — the lit half of the edge profile is not symmetric, but recovering
+ *     it costs one dot product.
+ *   · Sizes come from offsetWidth/Height (layout box, transform-proof). Corner radii follow the CSS
+ *     overlap rule — one shared shrink factor, not a per-corner clamp — so a 320×40 card with
+ *     `border-radius: 24px 24px 0 0` really gets 24px corners. Elliptical radii use their horizontal
+ *     value; % radii resolve against the shorter side.
+ *   · Nothing is written to `--hyalite` when unsupported, so the CSS fallback wins. Firefox renders
+ *     the element unfiltered for SVG backdrop filters; Safari keeps the blur only (a WebKit
+ *     implementation is in review). When it ships, `Hyalite.force(true)` or
+ *     `<html data-hyalite="force">` turns the engine on without editing this file.
+ *   · Respects prefers-reduced-motion (no ramps).
+ *   · feImage uses a data: URL — a strict CSP needs `img-src data:`.
+ */
+(function (root) {
+  'use strict';
+  if (root.Hyalite) return;
+
+  const VAR = '--hyalite', VAR_EDGE = '--hyalite-edge';
+  const N_GLASS = 1.5;             // refractive index of ordinary glass
+  /* Defaults are the set VII-Cae tuned by eye on 2026-09-10: a narrow bevel over a very thick slab,
+     with a folding slope. The centre stays clear while the edge concentrates the backdrop into a
+     coloured band; the folding is confined to that narrow rim, where blur and dispersion cover the
+     staircase Chromium's nearest-neighbour sampler leaves behind. */
+  const DEFAULTS = { bevel: 37, thickness: 59, slope: 2.7, shape: 'squircle', blur: 1, dispersion: 1.6,
+                     shade: 0.46, rim: 1.76, edgeW: 8, sat: 0.86, edge: 0.32, light: -140, smooth: 1,
+                     materialize: 0, settle: 0, self: false };
+  const LIMITS = { bevel: [1, 400], thickness: [0, 400], slope: [0.2, 4], blur: [0, 64], dispersion: [0, 8],
+                   shade: [0, 2], rim: [0, 4], edgeW: [0.5, 64], sat: [0, 3], edge: [0, 2], light: [-180, 180],
+                   smooth: [0, 4], materialize: [0, 10000], settle: [0, 10000] };
+  const SHAPES = ['circle', 'squircle', 'lip'];
+  /* Ratios inside `shade` and `rim`, and the three constants that came out of the same tuning pass.
+     They are deliberately not options: the *balance* between them is what took the tuning, and two
+     knobs that have to move together are worse than one. Change them here if you disagree.
+     `sat` is an option rather than a constant because it fights a different thing — folding plus
+     dispersion muddies the colour along the rim, and how much depends on what is behind the glass. */
+  const ABSORB = 0.50 / 0.46;      // Fresnel transmission loss, as a share of `shade`
+  const GLOW = 0.40 / 1.76;        // the wide Fresnel glow, as a share of `rim`
+  const SHARP = 44;                // exponent of the tight specular line
+  const LIP = 0.3;                 // how far the lip profile dips in the middle
+  const AA_SLOPE = 0.3;            // rule 4: the ring blur is fully on where the inner pass still stretches ≥ ~1.4×
+  const LIVE_MIN_MS = 90;          // live mode: at most one rebuild per this many ms while the size keeps moving
+  const MAX_MAP_PX = 320000;       // ≈ 565×565: larger elements get a downsampled map
+  const QZ = 1.02, QZ_MIN = 64;    // map size buckets: ≤ 2 % per side; elements this small stay exact
+  const LOG_QZ = Math.log(QZ);
+  const MAX_IDLE_MAPS = 24;        // maps nobody uses stay warm this many deep, then go oldest-first
+
+  let host = null;                 // hidden <svg> holding every <filter>
+  let seq = 0, optsGen = 0, lastInfo = null;
+  const filters = new Map();       // filterKey → { id, refs, el, mapKey }
+  const maps = new Map();          // mapKey → { url, maxd, refs, key }
+  const idleMaps = new Map();      // the subset of `maps` with refs === 0, in eviction order
+  const bound = new Map();         // element → state
+  const watchers = new Set();
+
+  /* Light direction from an angle: 0° = straight above, positive = clockwise (screen y points down) */
+  const lightOf = (deg) => { const a = deg * Math.PI / 180; return [Math.sin(a), -Math.cos(a)]; };
+  /* Size bucket: monotone, never below v, within QZ of it. Small elements are returned untouched. */
+  const qz = (v) => v <= QZ_MIN ? v : Math.max(v, Math.ceil(Math.pow(QZ, Math.ceil(Math.log(v) / LOG_QZ - 1e-9))));
+
+  function sanitize(o) {
+    const s = Object.assign({}, o);
+    for (const k in LIMITS) if (k in s) {
+      const v = +s[k], lim = LIMITS[k];
+      s[k] = Number.isFinite(v) ? Math.min(lim[1], Math.max(lim[0], v)) : DEFAULTS[k];
+    }
+    if ('self' in s) s.self = !!s.self;
+    if ('shape' in s && SHAPES.indexOf(s.shape) < 0) s.shape = DEFAULTS.shape;
+    return s;
+  }
+
+  function ensureHost() {
+    if (host) return host;
+    host = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    host.setAttribute('aria-hidden', 'true');
+    // must not be display:none — Blink ignores <filter>s inside a display:none <svg>
+    host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+    document.body.appendChild(host);
+    return host;
+  }
+
+  /* Signed distance to a rounded rect with per-corner radii (negative inside). r = [tl, tr, br, bl] */
+  function makeSDF(W, H, r) {
+    const cx = W / 2, cy = H / 2;
+    return (x, y) => {
+      const dx = x - cx, dy = y - cy;
+      const R = dx < 0 ? (dy < 0 ? r[0] : r[3]) : (dy < 0 ? r[1] : r[2]);
+      const qx = Math.abs(dx) - (W / 2 - R), qy = Math.abs(dy) - (H / 2 - R);
+      const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+      return Math.min(Math.max(qx, qy), 0) + Math.hypot(ox, oy) - R;
+    };
+  }
+
+  /* Bevel surface height H(x): x = 0 at the outer rim (lowest), 1 at the inner edge where it meets
+     the slab. Only H' matters for the tilt; H itself gives the glass left above the ray. */
+  const Hc = (t) => Math.sqrt(Math.max(0, 1 - (1 - t) * (1 - t)));            // quarter circle
+  const Hs = (t) => Math.pow(Math.max(0, 1 - Math.pow(1 - t, 4)), 0.25);      // squircle — Apple's
+  function heightFn(shape) {
+    if (shape !== 'lip') return shape === 'squircle' ? Hs : Hc;
+    /* A raised rim over a shallow dip. The perturbation has to reach zero in *both* value and
+       slope at each end, or the bevel does not meet the slab and the join shows as a crease:
+       sin²(πt)·cos(πt) is 0 with 0 derivative at t = 0 and 1, and changes sign in the middle —
+       which is what tips the surface back the other way and gives the second pair of bands. */
+    return (t) => Hc(t) + LIP * Math.pow(Math.sin(Math.PI * t), 2) * Math.cos(Math.PI * t);
+  }
+  /* Fresnel reflectance, unpolarised average: → 1 at grazing incidence, 0.04 head-on. */
+  function fresnel(a) {
+    a = Math.abs(a);
+    const st = Math.sin(a) / N_GLASS;
+    if (st >= 1) return 1;
+    if (a < 1e-4) return 0.04;
+    const b = Math.asin(st);
+    const rs = Math.sin(a - b) / Math.sin(a + b), rp = Math.tan(a - b) / Math.tan(a + b);
+    return Math.min(1, (rs * rs + rp * rp) / 2);
+  }
+  /* Refraction profile (Snell's law): a slab of thickness T0 under a bevel of width and height B.
+     A vertical view ray refracts toward the surface normal, then crosses the glass left above it:
+     offset = remaining thickness × tan(α − β). With `lip` the tilt goes negative in the middle and
+     the offset pushes outward instead — the height used for the thickness stays the monotone
+     quarter-circle envelope, since only the tilt reverses, not the amount of glass. */
+  function profile(d, B, T0, H) {
+    const x = Math.min(1, Math.max(0, d / B)), e = 1e-3;
+    const x1 = Math.min(1, x + e), x0 = Math.max(0, x - e);
+    const alpha = Math.atan((H(x1) - H(x0)) / (x1 - x0));
+    const beta = Math.sign(alpha) * Math.asin(Math.min(1, Math.sin(Math.abs(alpha)) / N_GLASS));
+    return { disp: (T0 + B * Hc(x)) * Math.tan(alpha - beta), alpha };
+  }
+
+  /* Build the maps. Returns { url, maxd, inner: { url, maxd }, split, twoPass }
+     `url` is the one-pass field: R/G = offset ÷ maxd, B = the signed edge profile (128 = neutral,
+     above = additive light, below = multiplicative shade). `inner` is the first pass of rule 4. */
+  function buildMap(W, H, radii, o) {
+    /* Rule 2 used to clamp the bevel to the largest corner radius. It no longer does: Apple's glass
+       is a lens across the whole element — a circular key bends all the way to its centre — and a
+       bevel locked to the radius can never get there. The clamp is the short side's half; near a
+       corner tighter than the bevel the depth field still kinks on the medial axis, but the
+       direction field below is taken from a larger rectangle, so the crease stays faint. */
+    const B = Math.max(1, Math.min(o.bevel, Math.floor(Math.min(W, H) / 2) - 1));
+    const Hf = heightFn(o.shape);
+    // Displacement table with the slope constraint, built from the inner edge outward. Above 1 the
+    // field folds: the same backdrop appears twice, which is where the liquid swirls come from.
+    const STEP = 0.25, N = Math.ceil(B / STEP);
+    const tab = new Float64Array(N + 1); tab[N] = 0;
+    for (let i = N - 1; i >= 0; i--) tab[i] = Math.min(profile(i * STEP, B, o.thickness, Hf).disp, tab[i + 1] + o.slope * STEP);
+    const MAXD = Math.max(...Array.from(tab, Math.abs), 1e-6);
+    const lerp = (t, d) => { const f = Math.min(N - 1e-6, Math.max(0, d) / STEP), i = Math.floor(f), u = f - i; return t[i] * (1 - u) + t[i + 1] * u; };
+    const mAt = (d) => lerp(tab, d);
+
+    /* The signed edge profile. Positive is added as light, negative multiplies the backdrop down.
+       · caustic — the screen point at depth d samples d + m(d), so ds/dd = 1 + m′ < 1: the backdrop
+         is magnified and its energy spread thin. Derived from the field, not a taste knob. The
+         filter chain interpolates in sRGB, so the linear-light ratio has to be re-encoded (^1/2.2)
+         or a gain of 0.15 comes out as a near-black outline instead of a shade.
+       · loss — the share Fresnel reflects away instead of transmitting.
+       · glow + line — what comes back: a wide Fresnel sheen and a tight specular line at the rim.
+       All four are windowed to `edgeW` px. That window is in absolute pixels on purpose: a white
+       line and the dark hairline under it are one or two pixels of real glass whatever the bevel
+       is, and scaling them with the bevel is what turns a 41px rim into a grey band. */
+    const edge = new Float64Array(N + 1), gains = new Float64Array(N + 1);
+    for (let i = 0; i <= N; i++) {
+      const d = i * STEP, p = profile(d, B, o.thickness, Hf);
+      const gain = Math.max(0.02, 1 + (tab[Math.min(N, i + 1)] - tab[i]) / STEP);
+      const gainS = Math.pow(gain, 1 / 2.2); gains[i] = gainS;
+      const win = Math.exp(-2.5 * d / o.edgeW);
+      const t = Math.max(0, Math.sin(p.alpha));            // only an outward-facing slope catches the light
+      edge[i] = ((fresnel(p.alpha) * o.rim * GLOW + Math.pow(t, SHARP) * o.rim)
+               - ((1 - gainS) * o.shade + fresnel(p.alpha) * o.shade * ABSORB)) * win;
+    }
+    const eAt = (d) => lerp(edge, d);
+
+    // Rule 4 (two passes that melt the nearest-neighbour staircase) needs the field to be
+    // invertible; once it folds there is no split that composes back. Fold ⇒ single pass.
+    const twoPass = o.slope <= 1;
+    let sMax = 0;
+    for (let i = 0; i < N; i++) sMax = Math.max(sMax, (tab[i] - tab[i + 1]) / STEP);
+    const split = twoPass && sMax > 1e-6 ? (1 - Math.sqrt(1 - sMax)) / sMax : 0.5;
+    const tab1 = new Float64Array(N + 1);
+    if (twoPass) for (let j = 0; j <= N; j++) {
+      const y = j * STEP;
+      let lo = 0, hi = y <= split * MAXD ? 0 : B;
+      for (let it = 0; it < 24 && hi > lo; it++) { const mid = (lo + hi) / 2; if (mid + split * mAt(mid) < y) lo = mid; else hi = mid; }
+      tab1[j] = (1 - split) * mAt(hi);
+    }
+    const MAXD1 = Math.max(tab1[0], 1e-6);
+    const m1At = (d) => lerp(tab1, d);
+    const wAt = (d) => { const i = Math.floor(Math.min(N - 1e-6, Math.max(0, d) / STEP)); return Math.min(1, (tab1[i] - tab1[i + 1]) / STEP / AA_SLOPE); };
+
+    const sdf = makeSDF(W, H, radii);
+    /* Rule 3 widens the radii to smooth the direction field, capped at half the short side: past
+       that makeSDF's rounded-rect formula stops holding (W/2 − R goes negative) and the gradient
+       turns discontinuous on the axes — a circle showed it as a cross-shaped seam. */
+    const cap = Math.min(W, H) / 2 - 0.5;
+    const sdfDir = makeSDF(W, H, radii.map((R) => Math.min(R + B, cap)));
+    const k = Math.min(1, Math.sqrt(MAX_MAP_PX / (W * H)));
+    const MW = Math.max(2, Math.round(W * k)), MH = Math.max(2, Math.round(H * k));
+    const c = document.createElement('canvas'); c.width = MW; c.height = MH;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(MW, MH), d = img.data;
+    const img1 = ctx.createImageData(MW, MH), d1 = img1.data;
+    const e = 0.5, L = lightOf(o.light);
+    let m = 0, m1 = 0, w = 0, ee = 0;
+    const put = (x, y, ux, uy, lit) => {
+      const i = (y * MW + x) * 4;
+      d[i] = Math.round(128 + ux * m / MAXD * 127);
+      d[i + 1] = Math.round(128 + uy * m / MAXD * 127);
+      d[i + 2] = Math.round(Math.max(0, Math.min(255, 128 + lit * 127)));   // signed: 128 = neutral
+      d[i + 3] = 255;
+      d1[i] = Math.round(128 + ux * m1 / MAXD1 * 127);
+      d1[i + 1] = Math.round(128 + uy * m1 / MAXD1 * 127);
+      d1[i + 2] = Math.round(255 * w);
+      d1[i + 3] = 255;
+    };
+    /* Only the lit half is steered by the light — a shade is what the geometry took away and is the
+       same all round. Not mirror-symmetric, but recovering it costs one dot product per quadrant. */
+    const litOf = (gx, gy) => { if (ee <= 0) return ee; const f = gx * L[0] + gy * L[1]; return ee * (Math.max(0, f) * 0.78 + Math.max(0, -f) * 0.30); };
+    const sym = radii[0] === radii[1] && radii[1] === radii[2] && radii[2] === radii[3];
+    const XN = sym ? Math.ceil(MW / 2) : MW, YN = sym ? Math.ceil(MH / 2) : MH;
+    for (let y = 0; y < YN; y++) for (let x = 0; x < XN; x++) {
+      const px = (x + .5) / k, py = (y + .5) / k;
+      const depth = -sdf(px, py);
+      let gx = 0, gy = 0;
+      m = 0; m1 = 0; w = 0; ee = 0;
+      if (depth < B) {
+        const dd = Math.max(0, depth);
+        m = mAt(dd); m1 = twoPass ? m1At(dd) : 0; w = twoPass ? wAt(dd) : 0; ee = eAt(dd);
+        gx = (sdfDir(px + e, py) - sdfDir(px - e, py)) / (2 * e);
+        gy = (sdfDir(px, py + e) - sdfDir(px, py - e)) / (2 * e);
+        const gl = Math.hypot(gx, gy) || 1; gx /= gl; gy /= gl;   // outward normal
+      }
+      put(x, y, -gx, -gy, litOf(gx, gy));                          // sample inward → the rim magnifies
+      if (sym) {
+        const mx = MW - 1 - x, my = MH - 1 - y;
+        if (mx !== x) put(mx, y, gx, -gy, litOf(-gx, gy));
+        if (my !== y) put(x, my, -gx, gy, litOf(gx, -gy));
+        if (mx !== x && my !== y) put(mx, my, gx, gy, litOf(-gx, -gy));
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const url = c.toDataURL('image/png');
+    let url1 = '';
+    if (twoPass) { ctx.putImageData(img1, 0, 0); url1 = c.toDataURL('image/png'); }
+    lastInfo = { maxDisplacement: MAXD, bevel: B, mapSize: [MW, MH], radii: radii.slice(),
+                 map: url, mapInner: url1, split, twoPass, folds: o.slope > 1,
+                 // sampled every STEP px from the outer rim inward — enough to plot the edge
+                 profile: { step: STEP, m: Array.from(tab), edge: Array.from(edge), gain: Array.from(gains) } };
+    return { url, maxd: MAXD, inner: { url: url1, maxd: MAXD1 }, split, twoPass };
+  }
+
+  const SVG = 'http://www.w3.org/2000/svg';
+  function prim(name, attrs) {
+    const el = document.createElementNS(SVG, name);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  const ONLY = { R: '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0',
+                 G: '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0',
+                 B: '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0' };
+
+  /* Assemble a <filter>: map → blur → [inner displacement → ring blur (rule 4)] → outer displacement
+     (one pass per channel when dispersion > 0) → the edge profile, shade first then light.
+     `self` mode is displacement only (see notes).
+     The region is the element's own box (objectBoundingBox 0 0 1 1), not the pixel size the map was
+     built for: a feImage with no subregion of its own fills the region, and `preserveAspectRatio:
+     none` stretches the map to it — so an element that grows keeps its glass, stretched, until the
+     next rebuild (rule 6). The primitives stay in user space: blur radii and displacement scales
+     are pixels. */
+  function buildFilter(id, map, o) {
+    const f = prim('filter', { id, filterUnits: 'objectBoundingBox', primitiveUnits: 'userSpaceOnUse',
+                               x: 0, y: 0, width: 1, height: 1, 'color-interpolation-filters': 'sRGB' });
+    const image = (url, result) => {
+      const img = prim('feImage', { preserveAspectRatio: 'none', result });
+      img.setAttribute('href', url);
+      img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);
+      return img;
+    };
+    f.appendChild(image(map.url, 'map'));
+    const S = 2 * map.maxd;
+    if (o.self) {
+      f.appendChild(prim('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: S.toFixed(2),
+                                                xChannelSelector: 'R', yChannelSelector: 'G' }));
+      return f;
+    }
+    f.appendChild(prim('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: o.blur, result: 'softA' }));
+    /* Rule 7: the backdrop handed to a reference filter stops dead at the element's box, so the blur
+       fades its outermost rows into transparency. The dispersion pass sums three premultiplied
+       images, which is only exact for opaque pixels — on those rows the alpha is clamped and the
+       colour comes out up to three times too bright: a white hairline along the rim whenever the
+       rim samples its own boundary, i.e. while the displacement is still near zero at the start of
+       a materialize ramp (one or two frames, caught on a frame-by-frame recording of the island).
+       feColorMatrix works on unpremultiplied colour, so pinning alpha to 1 here keeps the blurred
+       colour and simply drops the fade — the rows are extended, not darkened. */
+    f.appendChild(prim('feColorMatrix', { in: 'softA', type: 'matrix', values: '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1', result: 'soft' }));
+    let src = 'soft', scale = S;
+    if (map.twoPass && o.smooth > 0) {                             // rule 4: inner pass, ring blur, then the outer pass
+      f.appendChild(image(map.inner.url, 'inner'));
+      f.appendChild(prim('feDisplacementMap', { in: 'soft', in2: 'inner', scale: (2 * map.inner.maxd).toFixed(2),
+                                                xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' }));
+      f.appendChild(prim('feGaussianBlur', { in: 'bent', stdDeviation: o.smooth, result: 'bentSoft' }));
+      f.appendChild(prim('feColorMatrix', { in: 'inner', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0', result: 'ring' }));
+      const inv = prim('feComponentTransfer', { in: 'ring', result: 'ringInv' });
+      inv.appendChild(prim('feFuncA', { type: 'table', tableValues: '1 0' }));
+      f.appendChild(inv);
+      f.appendChild(prim('feComposite', { in: 'bentSoft', in2: 'ring', operator: 'in', result: 'ringIn' }));
+      f.appendChild(prim('feComposite', { in: 'bent', in2: 'ringInv', operator: 'in', result: 'ringOut' }));
+      f.appendChild(prim('feComposite', { in: 'ringIn', in2: 'ringOut', operator: 'arithmetic', k1: 0, k2: 1, k3: 1, k4: 0, result: 'mid' }));
+      src = 'mid'; scale = S * map.split;
+    }
+    /* Dispersion is a fixed number of pixels, not a share of the displacement: the refractive index
+       of glass differs between red and blue by a material constant, which has nothing to do with how
+       strong the lens is. A scale difference of 2·sep moves the sample by sep. */
+    if (o.dispersion > 0) {
+      const d2 = 2 * o.dispersion;
+      const scales = { R: scale - d2, G: scale, B: scale + d2 };
+      for (const ch of ['R', 'G', 'B']) {
+        f.appendChild(prim('feDisplacementMap', { in: src, in2: 'map', scale: scales[ch].toFixed(2),
+                                                  xChannelSelector: 'R', yChannelSelector: 'G', result: 'd' + ch }));
+        f.appendChild(prim('feColorMatrix', { in: 'd' + ch, type: 'matrix', values: ONLY[ch], result: 'c' + ch }));
+      }
+      f.appendChild(prim('feComposite', { in: 'cR', in2: 'cG', operator: 'arithmetic', k1: 0, k2: 1, k3: 1, k4: 0, result: 'cRG' }));
+      f.appendChild(prim('feComposite', { in: 'cRG', in2: 'cB', operator: 'arithmetic', k1: 0, k2: 1, k3: 1, k4: 0, result: 'glass' }));
+    } else {
+      f.appendChild(prim('feDisplacementMap', { in: src, in2: 'map', scale: scale.toFixed(2),
+                                                xChannelSelector: 'R', yChannelSelector: 'G', result: 'glass' }));
+    }
+    /* The edge profile lives in the map's blue channel, signed around 128. Below neutral it darkens,
+       and it has to darken by *multiplying*: subtracting would drive an already dark backdrop
+       negative. feBlend multiply is used rather than feComposite arithmetic because arithmetic
+       multiplies alpha too, and dimming the backdrop's alpha punches a hole in it. */
+    f.appendChild(prim('feColorMatrix', { in: 'map', type: 'matrix',
+      values: '0 0 1 0 0  0 0 1 0 0  0 0 1 0 0  0 0 0 0 1', result: 'edgeRGB' }));   // RGB ← B, A ← 1
+    const sh = prim('feComponentTransfer', { in: 'edgeRGB', result: 'shadeLayer' });
+    for (const ch of ['R', 'G', 'B']) sh.appendChild(prim('feFunc' + ch, { type: 'table', tableValues: '0 1 1' }));
+    f.appendChild(sh);
+    f.appendChild(prim('feBlend', { in: 'glass', in2: 'shadeLayer', mode: 'multiply', result: 'shaded' }));
+    /* Saturation, inside the bevel ring only. Folding shows the same backdrop twice and dispersion
+       pulls the channels apart, which together muddy the colour along the rim; pulling saturation
+       down there cleans it without touching the centre (rule 1 of the recipe: never restyle what is
+       behind the glass). The ring mask needs no extra channel — the centre has zero displacement,
+       so |R − ½| + |G − ½| *is* the ring. */
+    let base = 'shaded';
+    if (o.sat !== 1) {
+      for (const [ch, row] of [['R', '1 0 0 0 0'], ['G', '0 1 0 0 0']]) {
+        f.appendChild(prim('feColorMatrix', { in: 'map', type: 'matrix',
+          values: `0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  ${row}`, result: 'rg' + ch }));   // RGB ← white, A ← that channel
+        const tf = prim('feComponentTransfer', { in: 'rg' + ch, result: 'ring' + ch });
+        tf.appendChild(prim('feFuncA', { type: 'table', tableValues: '1 0 1' }));      // |v − ½| × 2
+        f.appendChild(tf);
+      }
+      f.appendChild(prim('feComposite', { in: 'ringR', in2: 'ringG', operator: 'arithmetic', k1: 0, k2: 1, k3: 1, k4: 0, result: 'ring' }));
+      f.appendChild(prim('feColorMatrix', { in: 'shaded', type: 'saturate', values: o.sat, result: 'satd' }));
+      const inv = prim('feComponentTransfer', { in: 'ring', result: 'ringInv' });
+      inv.appendChild(prim('feFuncA', { type: 'table', tableValues: '1 0' }));
+      f.appendChild(inv);
+      f.appendChild(prim('feComposite', { in: 'satd', in2: 'ring', operator: 'in', result: 'satIn' }));
+      f.appendChild(prim('feComposite', { in: 'shaded', in2: 'ringInv', operator: 'in', result: 'satOut' }));
+      f.appendChild(prim('feComposite', { in: 'satIn', in2: 'satOut', operator: 'arithmetic', k1: 0, k2: 1, k3: 1, k4: 0, result: 'glassSat' }));
+      base = 'glassSat';
+    }
+    // Above neutral it is light the glass sends back, so it adds. The table takes the upper half;
+    // the linear pass after it is what `materialize` ramps.
+    f.appendChild(prim('feColorMatrix', { in: 'map', type: 'matrix',
+      values: '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 1 0 0', result: 'litA' }));      // RGB ← white, A ← B
+    const lt = prim('feComponentTransfer', { in: 'litA', result: 'litHalf' });
+    lt.appendChild(prim('feFuncA', { type: 'table', tableValues: '0 0 1' }));
+    f.appendChild(lt);
+    const lg = prim('feComponentTransfer', { in: 'litHalf', result: 'litLayer' });
+    lg.appendChild(prim('feFuncA', { type: 'linear', slope: 1, intercept: 0 }));
+    f.appendChild(lg);
+    f.appendChild(prim('feComposite', { in: 'litLayer', in2: base, operator: 'over' }));
+    return f;
+  }
+
+  /* The sharp outer line is CSS, not filter: feImage downsamples large maps and Chromium samples the
+     bent picture nearest-neighbour, and a half-pixel line survives neither. Inset shadows are drawn
+     on the element itself, so they stay crisp and follow border-radius for free — and they show up
+     in Safari and Firefox too, which get no refraction at all. */
+  function edgeShadow(o) {
+    const a = o.edge;
+    if (a <= 0) return 'none';
+    const rad = o.light * Math.PI / 180, dx = Math.sin(rad).toFixed(2), dy = (-Math.cos(rad)).toFixed(2);
+    return [
+      `inset 0 0 0 .5px rgba(255,255,255,${(0.72 * a).toFixed(3)})`,                  // the line itself
+      `inset ${dx}px ${dy}px 0 .5px rgba(255,255,255,${(0.55 * a).toFixed(3)})`,      // brighter into the light
+      `inset 0 0 0 1.5px rgba(0,0,0,${(0.16 * a).toFixed(3)})`,                       // the hairline of dark under it
+      `inset 0 0 6px 2px rgba(255,255,255,${(0.07 * a).toFixed(3)})`,                 // one faint band further in
+    ].join(',');
+  }
+
+  /* Corner radii in px. Computed values may be "16px", "50%" or "16px 20px" (elliptical — the
+     horizontal one is used); percentages resolve against the shorter side.
+     CSS shrinks radii by one *shared* factor when two of them do not fit on the edge they share; it
+     does not clamp each corner on its own. Clamping each to half the short side gets a 320×40 card
+     with `border-radius: 24px 24px 0 0` wrong — those corners really are 24px. */
+  function radiiOf(el, W, H) {
+    const cs = getComputedStyle(el);
+    const one = (v) => {
+      const t = String(v).trim().split(/\s+/)[0] || '0';
+      const n = parseFloat(t);
+      if (!Number.isFinite(n)) return 0;
+      return Math.max(0, t.endsWith('%') ? n / 100 * Math.min(W, H) : n);
+    };
+    const r = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(one);
+    let f = 1;
+    for (const [len, sum] of [[W, r[0] + r[1]], [H, r[1] + r[2]], [W, r[2] + r[3]], [H, r[3] + r[0]]])
+      if (sum > len) f = Math.min(f, len / sum);
+    return f < 1 ? r.map((v) => v * f) : r;
+  }
+  function sizeOf(el) {        // layout box (transform-proof); fall back to the rect for inline / SVG elements
+    let W = el.offsetWidth, H = el.offsetHeight;
+    if (!W || !H) { const r = el.getBoundingClientRect(); W = r.width; H = r.height; }
+    return [Math.round(W), Math.round(H)];
+  }
+
+  /* A map depends only on geometry + bevel + thickness + light, so a filter rebuilt for a new blur
+     or rim reuses it. Sizes go into buckets so that near-identical elements — a column of chat
+     bubbles, say — share one map. The radii are *not* rescaled to match: pre-scaling them would put
+     the element's own width back into the key and defeat the whole thing. feImage squeezes the map
+     by up to QZ instead, which shrinks the outline by under half a pixel at ordinary radii. */
+  function acquireMap(W, H, radii, o) {
+    const BW = qz(W), BH = qz(H);
+    const br = radii.map((r) => +r.toFixed(2));                    // quantised so the key and the map agree
+    const key = `${BW}x${BH}|${br.join(',')}|${o.bevel}|${o.thickness}|${o.slope}|${o.shape}|${o.shade}|${o.rim}|${o.edgeW}|${o.light}`;
+    let rec = maps.get(key);
+    if (rec) idleMaps.delete(key);
+    else {
+      rec = buildMap(BW, BH, br, o);
+      rec.refs = 0; rec.key = key;
+      maps.set(key, rec);
+      lastInfo.radii = radii.slice();          // report the element's own radii, not the bucketed ones
+      if (typeof o.onBuild === 'function') o.onBuild(lastInfo);
+    }
+    rec.refs++;
+    return rec;
+  }
+  function releaseMap(key) {
+    const rec = maps.get(key);
+    if (!rec || --rec.refs > 0) return;
+    idleMaps.set(key, rec);                    // keep it warm: a retune or a resize back usually wants it again
+    for (const k of idleMaps.keys()) {
+      if (idleMaps.size <= MAX_IDLE_MAPS) break;
+      idleMaps.delete(k); maps.delete(k);
+    }
+  }
+
+  function acquire(key, W, H, radii, o) {
+    let rec = filters.get(key);
+    if (!rec) {
+      const id = 'hyalite-' + (++seq);
+      const map = acquireMap(W, H, radii, o);
+      rec = { id, refs: 0, el: buildFilter(id, map, o), mapKey: map.key };
+      ensureHost().appendChild(rec.el);
+      filters.set(key, rec);
+    }
+    rec.refs++;
+    return rec;
+  }
+  function release(key) {
+    const rec = filters.get(key);
+    if (!rec) return;
+    if (--rec.refs <= 0) { rec.el.remove(); filters.delete(key); releaseMap(rec.mapKey); }
+  }
+
+  const setFallback = (el, st) => el.style.setProperty(VAR, st.opts.self ? 'none' : `blur(${st.opts.blur}px)`);
+  const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+
+  /* (Re)build for the current geometry and point the element at its filter. `ramp` > 0 animates in. */
+  function apply(el, ramp) {
+    const st = bound.get(el);
+    if (!st) return;
+    const [W, H] = sizeOf(el);
+    if (W < 4 || H < 4) return;                       // not laid out yet / hidden
+    const radii = radiiOf(el, W, H);
+    const o = st.opts;
+    const key = `${W}x${H}|${radii.join(',')}|${o.bevel}|${o.thickness}|${o.slope}|${o.shape}|${o.shade}|${o.rim}|${o.edgeW}|${o.sat}|${o.blur}|${o.dispersion}|${o.light}|${o.smooth}|${o.self ? 'self' : 'back'}`;
+    st.w = W; st.h = H;
+    let rec;
+    if (key === st.key) rec = filters.get(key);       // same geometry (e.g. back from a settle): just re-point
+    else { rec = acquire(key, W, H, radii, o); if (st.key) release(st.key); st.key = key; }
+    if (!rec) return;
+    el.style.setProperty(VAR_EDGE, o.self ? 'none' : edgeShadow(o));
+    if (ramp > 0 && !reducedMotion()) materialize(el, st, rec, ramp);
+    else el.style.setProperty(VAR, `url(#${rec.id})`);
+  }
+
+  /* Materialize: Apple's glass doesn't fade in, its lensing ramps up. Displacement and rim light go
+     from 0 to target together on a private clone of the shared filter, then the element switches to
+     the shared one. Blur is left alone — keep the pre-attach fallback at the same blur, or the
+     element will "pull focus". */
+  function materialize(el, st, rec, ms) {
+    const tmp = rec.el.cloneNode(true);
+    tmp.id = `${rec.id}-m${++seq}`;
+    const dms = Array.from(tmp.querySelectorAll('feDisplacementMap')).map((n) => ({ n, s: +n.getAttribute('scale') }));
+    // the light is the linear pass after the half-table; the shade is the three tables that multiply
+    const litN = tmp.querySelector('[result="litLayer"] feFuncA');
+    const shadeN = Array.from(tmp.querySelectorAll('[result="shadeLayer"] > *'));
+    dms.forEach(({ n }) => n.setAttribute('scale', '0'));
+    if (litN) litN.setAttribute('slope', '0');
+    shadeN.forEach((n) => n.setAttribute('tableValues', '1 1 1'));   // 1 = multiply by one = no shade
+    ensureHost().appendChild(tmp);
+    el.style.setProperty(VAR, `url(#${tmp.id})`);
+    const key = st.key;
+    let t0 = -1;      // taken from the first frame's own clock: a rAF timestamp can trail performance.now(), and a negative t would flip the displacement outward for a frame
+    const step = (now) => {
+      // rebuilt or detached meanwhile: whoever did that owns the variable now
+      if (bound.get(el) !== st || st.key !== key) { tmp.remove(); return; }
+      if (t0 < 0) t0 = now;
+      const t = Math.min(1, (now - t0) / ms), k = 1 - Math.pow(1 - t, 3);
+      dms.forEach(({ n, s }) => n.setAttribute('scale', (s * k).toFixed(2)));
+      if (litN) litN.setAttribute('slope', k.toFixed(3));
+      shadeN.forEach((n) => n.setAttribute('tableValues', `${(1 - k).toFixed(3)} 1 1`));
+      if (t < 1) requestAnimationFrame(step);
+      else { el.style.setProperty(VAR, `url(#${rec.id})`); tmp.remove(); }
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* Size changes (rule 6: the glass stays on throughout — the region follows the element, so the
+     current map is stretched until the rebuild). settle > 0 coalesces: one rebuild, `settle` ms
+     after the last change. settle = 0 is live: the first change of a burst rebuilds right here,
+     inside the ResizeObserver callback — that runs after layout and before paint, so the frame that
+     shows the new size already shows the new map; while changes keep coming they are throttled to
+     one rebuild per LIVE_MIN_MS, and a trailing one lands after the last of them. */
+  function onResize(el) {
+    const st = bound.get(el);
+    if (!st) return;
+    const [W, H] = sizeOf(el);
+    if (W === st.w && H === st.h) return;            // the observer's initial notification, or no real change
+    if (st.opts.settle > 0) {
+      clearTimeout(st.timer);
+      st.timer = setTimeout(() => { st.timer = 0; apply(el, 0); }, st.opts.settle);
+    } else schedule(el);
+  }
+  function schedule(el) {
+    const st = bound.get(el);
+    if (!st) return;
+    if (st.timer) { st.pending = true; return; }
+    const wait = Math.max(0, LIVE_MIN_MS - (performance.now() - (st.last || 0)));
+    const run = () => {
+      st.timer = 0; st.last = performance.now();
+      apply(el, 0);
+      if (st.pending) { st.pending = false; schedule(el); }
+    };
+    if (wait === 0) return run();                    // synchronous: before this frame paints
+    st.timer = setTimeout(run, wait);
+  }
+
+  function attach(el, opts, watcher) {
+    if (bound.has(el) || !supported()) return;      // unsupported: write nothing, the CSS fallback wins
+    const st = { key: '', opts: sanitize(Object.assign({}, DEFAULTS, opts || {})), ro: null, timer: 0, pending: false,
+                 last: 0, w: 0, h: 0, watcher: watcher || null };
+    bound.set(el, st);
+    apply(el, st.opts.materialize);
+    st.ro = new ResizeObserver(() => onResize(el));
+    st.ro.observe(el);
+  }
+  function detach(el) {
+    const st = bound.get(el);
+    if (!st) return;
+    if (st.ro) st.ro.disconnect();
+    if (st.timer) clearTimeout(st.timer);
+    if (st.key) release(st.key);
+    el.style.removeProperty(VAR);
+    el.style.removeProperty(VAR_EDGE);
+    bound.delete(el);
+  }
+  /* Force a rebuild (e.g. after a border-radius change that did not change the size) */
+  function refresh(el) {
+    const st = bound.get(el);
+    if (!st) return;
+    const old = st.key;
+    st.key = ''; st.w = st.h = 0;
+    apply(el, 0);
+    if (old) release(old);
+    if (!st.key) setFallback(el, st);
+  }
+
+  /* Which watcher owns an element *right now*: the first one whose container still contains it and
+     whose selector it still matches. Insertion order breaks ties, which is what "whoever attached
+     first keeps it" already meant. */
+  function ownerOf(el) {
+    if (!el.isConnected) return null;
+    for (const w of watchers) if (w.container.contains(el) && el.matches(w.selector)) return w;
+    return null;
+  }
+  /* Reconcile one element against that answer. A move between two observed containers produces two
+     records in the same microtask — an addition in the new container, a removal from the old — and
+     they arrive in observer-creation order, which has nothing to do with what happened. Acting on
+     each record on its own loses the element whenever the addition lands first: the new watcher's
+     attach is skipped because it is still bound to the old one, and then the old watcher's detach
+     unbinds it for good, with nothing left watching it. Deciding from where the element *is* makes
+     the order irrelevant — which matters for drag and drop, remounts and reordered lists. */
+  function reconcile(el) {
+    const st = bound.get(el);
+    if (st && !st.watcher) return;                  // attached by hand: watchers never touch it
+    const owner = ownerOf(el);
+    if (!owner) { if (st) detach(el); return; }
+    if (!st) { attach(el, owner.opts, owner); return; }
+    if (st.watcher !== owner) { detach(el); attach(el, owner.opts, owner); }   // handover
+  }
+
+  /* Watch a container: matching elements present now, added later, or gaining the class later are
+     attached; removed ones or ones losing the class are detached. Returns { stop }. Several watchers
+     can coexist, and an element can move between them. */
+  function watch(container, selector, opts) {
+    const w = { container, selector, opts: sanitize(Object.assign({}, DEFAULTS, opts || {})), mo: null };
+    const matches = (node) => {
+      const out = [];
+      if (node.nodeType !== 1) return out;
+      if (node.matches(selector)) out.push(node);
+      out.push(...node.querySelectorAll(selector));
+      return out;
+    };
+    w.mo = new MutationObserver((muts) => {
+      const touched = new Set();
+      for (const m of muts) {
+        if (m.type === 'attributes') { touched.add(m.target); continue; }
+        m.addedNodes.forEach((n) => matches(n).forEach((el) => touched.add(el)));
+        m.removedNodes.forEach((n) => matches(n).forEach((el) => touched.add(el)));
+      }
+      touched.forEach(reconcile);
+    });
+    w.mo.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    watchers.add(w);
+    container.querySelectorAll(selector).forEach((el) => { if (!bound.has(el)) attach(el, w.opts, w); });
+    return { stop: () => stopWatcher(w) };
+  }
+  function stopWatcher(w) {
+    if (!watchers.has(w)) return;
+    w.mo.disconnect();
+    watchers.delete(w);
+    // Hand anything it owned to a watcher that still covers it, rather than stripping the glass off
+    // an element some other watcher is also watching.
+    Array.from(bound.entries()).filter(([, st]) => st.watcher === w).forEach(([el]) => { detach(el); reconcile(el); });
+  }
+  function unwatch() { Array.from(watchers).forEach(stopWatcher); }   // stop every watcher; manual attaches survive
+
+  /* Retune every attached element, a few per frame (≤ 8 ms). A newer call supersedes an older one. */
+  function setOpts(opts) {
+    const s = sanitize(opts || {});
+    watchers.forEach((w) => Object.assign(w.opts, s));
+    const els = Array.from(bound.keys());
+    els.forEach((el) => Object.assign(bound.get(el).opts, s));
+    const gen = ++optsGen;
+    return new Promise((resolve) => {
+      let i = 0;
+      const step = () => {
+        if (gen !== optsGen) return resolve();
+        const t0 = performance.now();
+        while (i < els.length && performance.now() - t0 < 8) apply(els[i++], 0);
+        if (i < els.length) requestAnimationFrame(step); else resolve();
+      };
+      step();
+    });
+  }
+  const info = () => lastInfo;
+
+  /* CSS.supports says yes on Firefox too, but Firefox paints the element unfiltered for
+     backdrop-filter:url() and Safari keeps only the blur. So we also require a Chromium engine
+     (Chrome, Edge, Arc, Brave, Electron…). That sniff is a snapshot of September 2026 and there is
+     no way to read back what a backdrop filter painted, so it needs an escape hatch: WebKit has an
+     implementation in review, and the day it ships `Hyalite.force(true)` or `<html data-hyalite="force">`
+     turns the engine on without editing this file. `force(null)` goes back to sniffing. */
+  let supportedMemo = null, forced = null;
+  const supported = () => {
+    if (forced !== null) return forced;
+    if (supportedMemo !== null) return supportedMemo;
+    try {
+      const flag = document.documentElement.getAttribute('data-hyalite');
+      if (flag === 'force' || flag === 'off') return (supportedMemo = flag === 'force');
+      const css = CSS.supports('backdrop-filter', 'url(#x)') || CSS.supports('-webkit-backdrop-filter', 'url(#x)');
+      const uad = navigator.userAgentData;
+      const chromium = uad && uad.brands ? uad.brands.some((b) => /Chromium/i.test(b.brand))
+                     : /Chrome\/\d+/.test(navigator.userAgent) && /Google Inc/.test(navigator.vendor || '');
+      supportedMemo = !!(css && chromium);
+    } catch (e) { supportedMemo = false; }
+    return supportedMemo;
+  };
+  function force(v) { forced = (v === null || v === undefined) ? null : !!v; supportedMemo = null; return supported(); }
+
+  const API = { watch, unwatch, attach, detach, refresh, setOpts, info, supported, force, DEFAULTS, version: '0.5.0' };
+  root.Hyalite = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/*!
+ * Liquid Glass for the Web
+ * CSS + SVG refraction with HarmonyOS ArkWeb and Android WebView adapters.
+ *
+ * Refraction engine: Hyalite 0.5.0 (MIT) (c) 2026 VII-Cae (VII)
+ * https://github.com/VII-Cae/hyalite--liquid-glass
+ * License for this wrapper: MIT. See LICENSE and vendor/HYALITE-LICENSE.txt.
+ */
+(function (global) {
+  "use strict";
+
+  var VERSION = "1.1.0";
+
+  /* Tuned presets. Values are intentionally modest on dispersion (0) for mobile GPUs. */
+  var PRESETS = {
+    panel: { bevel: 34, thickness: 86, slope: 3.05, shape: "squircle", blur: 0.5, dispersion: 0, shade: 0.28, rim: 2.45, edgeW: 3, sat: 1, edge: 0.52, light: -45, smooth: 1 },
+    pill: { bevel: 20, thickness: 54, slope: 2.9, shape: "squircle", blur: 0.45, dispersion: 0, shade: 0.26, rim: 2.2, edgeW: 2.4, sat: 1, edge: 0.5, light: -45, smooth: 1 },
+    bubble: { bevel: 22, thickness: 56, slope: 3.0, shape: "squircle", blur: 0.45, dispersion: 0, shade: 0.26, rim: 2.35, edgeW: 2.4, sat: 1, edge: 0.52, light: -45, smooth: 1 },
+    mini: { bevel: 14, thickness: 34, slope: 2.8, shape: "squircle", blur: 0.4, dispersion: 0, shade: 0.26, rim: 2.0, edgeW: 2, sat: 1, edge: 0.5, light: -45, smooth: 1 }
+  };
+
+  var DEFAULTS = {
+    selector: ".lg-glass",
+    scope: null,
+    root: null,
+    rootMargin: "60px 0px",
+    threshold: 0,
+    storageKey: "liquid-glass",
+    defaultEnabled: true,
+    arkForce: true,
+    androidForce: true,
+    forceEngine: false,
+    options: PRESETS.panel,
+    onStateChange: null,
+    watchMutations: true
+  };
+
+  var active = null;
+
+  function isArkWeb() {
+    var ua = (global.navigator && global.navigator.userAgent) || "";
+    return /OpenHarmony|ArkWeb|HarmonyOS/i.test(ua);
+  }
+
+  /* Android WebView / in-app shell. Kept conservative: Gecko/Firefox and WebKit-style UAs are excluded. */
+  function isAndroidShell() {
+    var nav = global.navigator || {};
+    var ua = nav.userAgent || "";
+    var vendor = String(nav.vendor || "");
+    if (!/Android/i.test(ua)) return false;
+    if (/Firefox\/|Gecko\/\d+/i.test(ua) && !/Chrome\/|Chromium\//i.test(ua)) return false;
+    return /Google Inc/i.test(vendor) || /;\s*wv\)/i.test(ua);
+  }
+
+  function assign(target, source) {
+    if (!source) return target;
+    for (var key in source) {
+      if (Object.prototype.hasOwnProperty.call(source, key)) target[key] = source[key];
+    }
+    return target;
+  }
+
+  function init(opts) {
+    if (active) { try { active.destroy(); } catch (e) {} active = null; }
+    var cfg = assign(assign({}, DEFAULTS), opts || {});
+    var doc = global.document;
+    var html = doc.documentElement;
+    var engine = global.Hyalite;
+    var scope = cfg.scope || cfg.root || doc;
+    var ark = isArkWeb();
+    var androidShell = isAndroidShell();
+    var cssUrl = !!(global.CSS && (global.CSS.supports("backdrop-filter", "url(#x)") || global.CSS.supports("-webkit-backdrop-filter", "url(#x)")));
+    var hasRO = !!global.ResizeObserver;
+    var hasIO = !!global.IntersectionObserver;
+    var supported = false;
+    var forced = false;
+
+    if (engine && typeof engine.supported === "function") {
+      var ok = !!engine.supported();
+      var forceShell = (cfg.arkForce && ark) || (cfg.androidForce && androidShell) || !!cfg.forceEngine;
+      if (!ok && forceShell && cssUrl && hasRO && hasIO) {
+        try { engine.force(true); forced = true; } catch (e) {}
+        ok = !!engine.supported();
+      }
+      supported = !!(ok && hasRO && hasIO);
+    }
+
+    var state = readState();
+    var observed = new Set();
+    var visible = new Set();
+    var attached = new Set();
+    var pending = new Map();
+    var io = null;
+    var mo = null;
+    var scanTimer = 0;
+    var destroyed = false;
+
+    function readState() {
+      try {
+        var raw = global.localStorage.getItem(cfg.storageKey);
+        if (raw === null || raw === undefined) return !!cfg.defaultEnabled;
+        return raw !== "0" && raw !== "off" && raw !== "false";
+      } catch (e) { return !!cfg.defaultEnabled; }
+    }
+    function writeState(on) {
+      try { global.localStorage.setItem(cfg.storageKey, on ? "1" : "0"); } catch (e) {}
+    }
+    function reflectState() {
+      try { html.classList.toggle("lg-on", state); } catch (e) {}
+      try { html.classList.toggle("lg-fallback", !supported); } catch (e) {}
+    }
+    function notify() {
+      if (typeof cfg.onStateChange === "function") {
+        try { cfg.onStateChange(state); } catch (e) {}
+      }
+    }
+    function optionsFor(el) {
+      try {
+        return typeof cfg.options === "function" ? cfg.options(el) : cfg.options;
+      } catch (e) { return PRESETS.panel; }
+    }
+    function isBusy(el) {
+      try {
+        var node = el;
+        var depth = 0;
+        while (node && node.nodeType === 1 && depth < 5) {
+          if (node.getAnimations) {
+            var anims = node.getAnimations();
+            for (var i = 0; i < anims.length; i++) {
+              var anim = anims[i];
+              var timing = anim.effect && anim.effect.getTiming ? anim.effect.getTiming() : null;
+              var iters = timing ? timing.iterations : 1;
+              if (anim.playState === "running" && iters !== Infinity) return true;
+            }
+          }
+          node = node.parentElement;
+          depth++;
+        }
+      } catch (e) {}
+      return false;
+    }
+    function cancelPending(el) {
+      var timer = pending.get(el);
+      if (timer) { global.clearTimeout(timer); pending.delete(el); }
+    }
+    function detach(el) {
+      cancelPending(el);
+      if (!attached.has(el)) return;
+      attached.delete(el);
+      try { engine.detach(el); } catch (e) {}
+    }
+    function attachNow(el) {
+      if (!state || !supported || !visible.has(el) || attached.has(el) || !el.isConnected || doc.hidden) return;
+      var w = el.offsetWidth;
+      var h = el.offsetHeight;
+      if (w < 2 || h < 2) return;
+      if (isBusy(el)) {
+        if (!pending.has(el)) {
+          pending.set(el, global.setTimeout(function () { pending.delete(el); if (visible.has(el)) attachNow(el); }, 430));
+        }
+        return;
+      }
+      try { engine.attach(el, optionsFor(el)); attached.add(el); } catch (e) {}
+    }
+    function onIntersect(entries) {
+      for (var i = 0; i < entries.length; i++) {
+        var en = entries[i];
+        var el = en.target;
+        if (en.isIntersecting) { visible.add(el); attachNow(el); }
+        else { visible.delete(el); cancelPending(el); detach(el); }
+      }
+    }
+    function observe(el) {
+      if (!el || observed.has(el) || !io) return;
+      observed.add(el);
+      io.observe(el);
+    }
+    function scan() {
+      if (destroyed) return;
+      var els;
+      try { els = scope.querySelectorAll ? scope.querySelectorAll(cfg.selector) : []; } catch (e) { return; }
+      for (var i = 0; i < els.length; i++) observe(els[i]);
+    }
+    function queueScan() {
+      if (scanTimer || destroyed) return;
+      scanTimer = global.setTimeout(function () { scanTimer = 0; scan(); }, 120);
+    }
+    function setEnabled(on) {
+      state = !!on;
+      writeState(state);
+      reflectState();
+      if (!state) {
+        Array.from(attached).forEach(detach);
+      } else if (supported) {
+        visible.forEach(attachNow);
+      }
+      notify();
+    }
+    function refresh() {
+      scan();
+      if (state && supported) visible.forEach(attachNow);
+    }
+    function onVisibility() {
+      if (doc.hidden) {
+        Array.from(attached).forEach(detach);
+      } else if (state && supported) {
+        visible.forEach(attachNow);
+      }
+    }
+    function onStorage(ev) {
+      if (ev.key === cfg.storageKey || ev.key === null) {
+        var next = readState();
+        if (next !== state) {
+          state = next;
+          reflectState();
+          if (!state) Array.from(attached).forEach(detach);
+          else if (supported) visible.forEach(attachNow);
+          notify();
+        }
+      }
+    }
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (scanTimer) { global.clearTimeout(scanTimer); scanTimer = 0; }
+      Array.from(attached).forEach(detach);
+      if (io) { io.disconnect(); io = null; }
+      if (mo) { mo.disconnect(); mo = null; }
+      doc.removeEventListener("visibilitychange", onVisibility);
+      global.removeEventListener("storage", onStorage);
+      if (active === api) active = null;
+    }
+
+    reflectState();
+
+    if (supported) {
+      io = new global.IntersectionObserver(onIntersect, {
+        root: cfg.root || null,
+        rootMargin: cfg.rootMargin,
+        threshold: cfg.threshold
+      });
+      scan();
+      if (cfg.watchMutations && scope && global.MutationObserver) {
+        mo = new global.MutationObserver(function (muts) {
+          var hit = false;
+          for (var i = 0; i < muts.length && !hit; i++) {
+            var m = muts[i];
+            if (m.type === "childList" && m.addedNodes && m.addedNodes.length) {
+              for (var j = 0; j < m.addedNodes.length; j++) {
+                var n = m.addedNodes[j];
+                if (n.nodeType === 1 && n.matches && (n.matches(cfg.selector) || n.querySelector(cfg.selector))) { hit = true; break; }
+              }
+            }
+          }
+          if (hit) queueScan();
+        });
+        mo.observe(scope === doc ? doc.documentElement : scope, { childList: true, subtree: true });
+      }
+    }
+    doc.addEventListener("visibilitychange", onVisibility);
+    global.addEventListener("storage", onStorage);
+
+    var api = {
+      version: VERSION,
+      supported: supported,
+      arkWeb: ark,
+      androidShell: androidShell,
+      forced: forced,
+      isEnabled: function () { return state; },
+      setEnabled: setEnabled,
+      refresh: refresh,
+      destroy: destroy,
+      info: function () {
+        return {
+          enabled: state,
+          supported: supported,
+          attached: attached.size,
+          visible: visible.size,
+          observed: observed.size,
+          arkWeb: ark,
+          androidShell: androidShell,
+          forced: forced
+        };
+      }
+    };
+    active = api;
+    return api;
+  }
+
+  global.LiquidGlass = {
+    version: VERSION,
+    presets: PRESETS,
+    init: init,
+    isArkWeb: isArkWeb,
+    isAndroidShell: isAndroidShell
+  };
+})(window);
+</script>
+<script>
+(function () {
+  var toggle = document.getElementById("lgToggle");
+  var label = document.getElementById("lgModeLabel");
+  var status = document.getElementById("lgStatus");
+  var glass;
+  function paint(on) {
+    if (!glass) return;
+    if (!glass.supported) {
+      toggle.disabled = true;
+      toggle.setAttribute("aria-pressed", "false");
+      label.textContent = "Frosted";
+      status.textContent = "CSS fallback: SVG refraction is not available here";
+      return;
+    }
+    toggle.setAttribute("aria-pressed", on ? "true" : "false");
+    label.textContent = on ? "Liquid" : "Frosted";
+    status.textContent = on ? "Liquid · visible glass only" : "Frosted · CSS blur fallback";
+  }
+  glass = LiquidGlass.init({
+    selector: ".lg-glass",
+    options: function (el) {
+      if (el.classList.contains("lg-pill")) return LiquidGlass.presets.pill;
+      if (el.classList.contains("lg-bubble")) return LiquidGlass.presets.bubble;
+      if (el.classList.contains("lg-mini")) return LiquidGlass.presets.mini;
+      return LiquidGlass.presets.panel;
+    },
+    onStateChange: paint
+  });
+  if (glass.supported) {
+    toggle.addEventListener("click", function () { glass.setEnabled(!glass.isEnabled()); });
+  }
+  paint(glass.isEnabled());
+})();
+</script>
+</body>
+</html>

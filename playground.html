@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c0a0e">
+<meta name="description" content="Liquid Glass playground: tune Hyalite refraction parameters live inside a faux iOS lock screen.">
+<title>Liquid Glass · Playground</title>
+<link rel="icon" href="data:,">
+<!--
+  Liquid Glass for the Web — parameter playground.
+  Refraction engine: Hyalite 0.5.0 (MIT) (c) 2026 VII-Cae (VII), https://github.com/VII-Cae/hyalite--liquid-glass
+  Wrapper, styling and this playground: MIT. See LICENSE and vendor/HYALITE-LICENSE.txt.
+  The playground uses LiquidGlass for capability detection + ArkWeb / Android adaptation and calls Hyalite.setOpts() live.
+-->
+<link rel="stylesheet" href="./src/liquid-glass.css">
+<style>
+:root {
+  --pink: #f0a4b9;
+  --pink-deep: #d37691;
+  --ink: #1d1e26;
+  --ink-soft: rgba(29,30,38,.64);
+  --glass-ink: #1c1e27;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+  --sans: "Segoe UI", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --serif: Georgia, "Source Han Serif SC Heavy", "Songti SC", serif;
+  --phone-w: 440px;
+  --phone-h: 920px;
+  --status-top: 16px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  min-height: 100dvh; overflow: hidden; background: #0c0a0e; color: #fff;
+  font-family: var(--sans); -webkit-font-smoothing: antialiased;
+}
+button, a { -webkit-tap-highlight-color: transparent; }
+.tool-btn:focus-visible, .tool-link:focus-visible, .desk-nav a:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.ambient { position: fixed; inset: -70px; z-index: -2; background: url("./assets/lockscreen.jpg") center / cover no-repeat; filter: blur(58px) saturate(.9) brightness(.5); transform: scale(1.14); }
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(9,8,12,.08), rgba(7,6,10,.58)); }
+.desk-head { position: fixed; z-index: 8; left: 34px; top: 28px; pointer-events: none; }
+.desk-eyebrow { font-family: var(--mono); font-size: 9.5px; letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.38); }
+.desk-head h1 { margin: 8px 0 0; font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1; letter-spacing: -.03em; }
+.desk-head h1 em { font-style: italic; color: var(--pink); }
+.desk-nav { position: fixed; z-index: 8; right: 34px; top: 31px; display: flex; align-items: center; gap: 20px; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; }
+.desk-nav a { color: rgba(255,255,255,.55); text-decoration: none; border-bottom: 1px solid transparent; padding-bottom: 3px; transition: color .2s, border-color .2s; }
+.desk-nav a:hover { color: #fff; border-color: var(--pink); }
+.desk-foot { position: fixed; z-index: 8; left: 34px; right: 34px; bottom: 24px; display: flex; justify-content: space-between; gap: 20px; font-size: 10px; letter-spacing: .08em; color: rgba(255,255,255,.36); pointer-events: none; }
+.phone-wrap { position: relative; z-index: 1; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 16px 0; }
+.phone { width: min(var(--phone-w), calc(100vw - 32px)); height: min(var(--phone-h), calc(100dvh - 32px)); padding: 9px; border-radius: 62px; background: linear-gradient(150deg, #39363c, #0a0a0c 45%, #2c2228); box-shadow: 0 50px 120px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.07), inset 0 0 0 1px rgba(255,255,255,.05); }
+.screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 53px; background: #1a161d; }
+.wallpaper { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center center; z-index: 0; pointer-events: none; user-select: none; }
+.screen-shade { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(7,6,10,.42) 0%, rgba(7,6,10,.12) 24%, rgba(7,6,10,0) 42%, rgba(7,6,10,.1) 76%, rgba(7,6,10,.38) 100%); }
+.statusbar { position: absolute; z-index: 5; top: var(--status-top); left: 25px; right: 25px; display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 1px 10px rgba(0,0,0,.4); }
+.sb-icons { display: flex; align-items: center; gap: 6px; }
+.sb-icons svg { display: block; }
+.battery { position: relative; display: inline-block; width: 25px; height: 12px; margin-left: 2px; border: 1.5px solid rgba(255,255,255,.88); border-radius: 4px; padding: 2px; }
+.battery::before { content: ""; display: block; width: 74%; height: 100%; border-radius: 1.5px; background: #fff; }
+.battery::after { content: ""; position: absolute; top: 3px; right: -4px; width: 2px; height: 5px; border-radius: 0 2px 2px 0; background: rgba(255,255,255,.72); }
+.topscrim { position: absolute; z-index: 4; top: 0; left: 0; right: 0; height: calc(52px + env(safe-area-inset-top)); pointer-events: none; background: linear-gradient(180deg, rgba(7,6,10,.7), rgba(7,6,10,.28) 48%, rgba(7,6,10,0)); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.island { position: absolute; z-index: 6; top: calc(var(--status-top) + 1px); left: 50%; width: 108px; height: 30px; transform: translateX(-50%); border-radius: 20px; background: #050506; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); pointer-events: none; }
+.island::after { content: ""; position: absolute; top: 9px; right: 17px; width: 11px; height: 11px; border-radius: 50%; background: radial-gradient(circle at 36% 35%, #2e303b, #09090c 72%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.screen-scroll { position: absolute; inset: 0; z-index: 3; overflow-y: auto; overflow-x: hidden; padding: calc(64px + env(safe-area-inset-top)) 20px calc(86px + env(safe-area-inset-bottom)); overscroll-behavior: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.screen-scroll::-webkit-scrollbar { display: none; }
+.home-indicator { position: absolute; z-index: 7; left: 50%; bottom: calc(9px + env(safe-area-inset-bottom)); width: 132px; height: 5px; transform: translateX(-50%); border-radius: 999px; background: rgba(255,255,255,.86); pointer-events: none; box-shadow: 0 1px 6px rgba(0,0,0,.22); }
+.lockhead { padding: 2px 0 22px; text-align: center; color: #fff; }
+.lockglyph { width: 20px; height: 22px; margin: 0 auto 8px; opacity: .9; }
+.lockglyph svg { display: block; width: 100%; height: 100%; }
+.date { font-size: 15px; font-weight: 600; letter-spacing: .02em; text-shadow: 0 1px 16px rgba(0,0,0,.4); }
+.clock { margin-top: 1px; font-family: "Segoe UI", "SF Pro Display", var(--sans); font-weight: 200; font-size: clamp(72px, 21vw, 96px); line-height: 1; letter-spacing: -.055em; font-variant-numeric: tabular-nums; text-shadow: 0 4px 26px rgba(0,0,0,.36); }
+.lockhint { margin: 15px 0 0; font-size: 11.5px; line-height: 1.55; letter-spacing: .05em; color: rgba(255,255,255,.7); text-shadow: 0 1px 10px rgba(0,0,0,.4); }
+.locktag { margin-top: 17px; font-family: var(--mono); font-size: 8.5px; line-height: 1.4; letter-spacing: .16em; color: rgba(255,255,255,.34); text-transform: uppercase; }
+.fallback-note { margin: 0 0 15px; padding: 13px 15px; border-radius: 16px; background: rgba(17,13,21,.62); border: 1px solid rgba(255,255,255,.16); color: rgba(255,255,255,.86); font-size: 11.5px; line-height: 1.65; letter-spacing: .01em; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.fallback-note b { color: var(--pink); font-weight: 600; }
+.fallback-note code { font-family: var(--mono); font-size: 10px; color: var(--pink); }
+.tune-board { display: flex; flex-direction: column; gap: 15px; padding-bottom: 4px; }
+.tune-pair { display: flex; align-items: flex-start; justify-content: space-between; gap: 13px; }
+.tune-pair > .grow { flex: 1 1 0; min-width: 0; }
+.tune-widget.offset-down { margin-top: 18px; }
+.tune-widget { color: var(--glass-ink); --lg-bg: linear-gradient(155deg, rgba(255,255,255,.62) 0%, rgba(255,255,255,.35) 48%, rgba(255,252,250,.48) 100%); --lg-text: var(--glass-ink); }
+.shape-panel { width: 100%; padding: 18px 20px 14px; --lg-radius: 34px; }
+.shape-card { padding: 15px 18px 12px; --lg-radius: 28px; }
+.shape-orb { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 18px 16px 14px; flex: none; width: clamp(120px, 36vw, var(--orb-max, 160px)); aspect-ratio: 1; --lg-radius: 50%; }
+.shape-pill { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; min-height: 70px; padding: 0 22px; --lg-radius: 999px; }
+.pill-slope { width: 94%; align-self: flex-start; }
+.pill-rim { width: 84%; align-self: flex-end; }
+.pill-edge { width: 90%; align-self: flex-start; }
+.pw-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.pw-label { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; cursor: pointer; color: inherit; }
+.pw-label b { font-size: 14px; line-height: 1.25; font-weight: 600; letter-spacing: .01em; color: var(--ink); }
+.pw-label em { font-style: normal; font-family: var(--mono); font-size: 9px; letter-spacing: .02em; color: rgba(27,29,38,.44); text-transform: none; }
+.pw-value { flex: none; font-family: var(--mono); font-size: 11px; line-height: 1.2; color: rgba(27,29,38,.75); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pw-value small { margin-left: 2px; font-size: 8.5px; color: rgba(27,29,38,.4); }
+.pw-scale { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; font-family: var(--mono); font-size: 7.5px; line-height: 1; color: rgba(27,29,38,.34); }
+.shape-panel .tune-range, .shape-card .tune-range { margin-top: 11px; }
+.shape-orb .pw-label { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.1; }
+.shape-orb .pw-label b { font-size: 12px; }
+.shape-orb .pw-label em { font-size: 7.5px; letter-spacing: .04em; }
+.shape-orb .pw-value { margin-top: 4px; font-size: 19px; line-height: 1; letter-spacing: -.02em; }
+.shape-orb .pw-value small { font-size: 9px; }
+.shape-orb .tune-range { margin-top: 8px; }
+.shape-orb .pw-scale { width: 100%; margin-top: 2px; font-size: 7px; }
+.shape-pill .pw-label { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 6px; white-space: nowrap; }
+.shape-pill .pw-label b { font-size: 13px; }
+.shape-pill .pw-label em { font-size: 8px; }
+.shape-pill .tune-range { margin: 0; }
+.shape-pill .pw-value { font-size: 10.5px; }
+.tune-range { display: block; width: 100%; height: 22px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.tune-range:focus { outline: none; }
+.tune-range::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: linear-gradient(90deg, var(--pink) 0%, var(--pink-deep) var(--fill, 50%), rgba(33,29,38,.16) var(--fill, 50%), rgba(33,29,38,.16) 100%); box-shadow: inset 0 1px 1px rgba(0,0,0,.14); }
+.tune-range::-webkit-slider-thumb { -webkit-appearance: none; width: 17px; height: 17px; margin-top: -6.5px; border: 1.5px solid rgba(255,255,255,.96); border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ffffff 0 30%, #f7d6e0 58%, #e79bb5 100%); box-shadow: 0 3px 8px rgba(70,35,50,.38), 0 0 0 1px rgba(255,255,255,.35); }
+.tune-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(255,255,255,.38), 0 3px 8px rgba(70,35,50,.38); }
+.tune-range::-moz-range-track { height: 4px; border-radius: 999px; background: rgba(33,29,38,.16); }
+.tune-range::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--pink-deep); }
+.tune-range::-moz-range-thumb { width: 15px; height: 15px; border: 1.5px solid rgba(255,255,255,.96); border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ffffff 0 30%, #f7d6e0 58%, #e79bb5 100%); box-shadow: 0 3px 8px rgba(70,35,50,.38); }
+.tune-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 20px 0 0; padding: 12px 14px 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,.14); background: rgba(13,10,17,.5); color: #fff; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.tool-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.tool-btn { appearance: none; border: 1px solid rgba(255,255,255,.24); border-radius: 999px; padding: 9px 15px; background: rgba(15,12,19,.36); color: rgba(255,255,255,.88); font: inherit; font-size: 11px; font-weight: 500; letter-spacing: .04em; cursor: pointer; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: background .2s, border-color .2s, transform .15s; }
+.tool-btn:hover { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.4); }
+.tool-btn:active { transform: scale(.97); }
+.tool-btn.primary { color: #2b1a21; background: linear-gradient(160deg, rgba(255,255,255,.9), rgba(247,200,213,.82)); border-color: rgba(255,255,255,.75); }
+.tool-link { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: rgba(255,255,255,.62); font-size: 10.5px; letter-spacing: .08em; text-decoration: none; border-bottom: 1px solid transparent; }
+.tool-link:hover { color: #fff; border-color: var(--pink); }
+.engine-note { flex-basis: 100%; margin: 2px 2px 0; font-family: var(--mono); font-size: 8.5px; line-height: 1.6; letter-spacing: .06em; color: rgba(255,255,255,.44); }
+.options-box { flex-basis: 100%; margin-top: 2px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,.1); }
+.options-box summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 7px; font-family: var(--latin); font-style: italic; font-size: 11px; letter-spacing: .02em; color: rgba(255,255,255,.62); }
+.options-box summary::-webkit-details-marker { display: none; }
+.options-box summary::before { content: "+"; display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1px solid rgba(255,255,255,.3); border-radius: 50%; font-family: var(--mono); font-size: 10px; font-style: normal; line-height: 1; color: rgba(255,255,255,.7); }
+.options-box[open] summary::before { content: "−"; }
+.options-box summary:focus-visible { outline: 2px solid var(--pink); outline-offset: 4px; border-radius: 6px; }
+.options-box pre { margin: 8px 0 0; padding: 10px 12px; max-height: 190px; overflow: auto; border-radius: 12px; background: rgba(0,0,0,.28); color: rgba(255,255,255,.78); font-family: var(--mono); font-size: 9px; line-height: 1.55; white-space: pre; user-select: text; -webkit-user-select: text; }
+.toast { position: absolute; z-index: 10; left: 50%; bottom: calc(34px + env(safe-area-inset-bottom)); transform: translate(-50%, 8px); opacity: 0; pointer-events: none; padding: 10px 15px; border-radius: 999px; background: rgba(19,14,22,.86); border: 1px solid rgba(255,255,255,.16); color: #fff; font-size: 11.5px; white-space: nowrap; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); transition: opacity .22s ease, transform .22s ease; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 1100px) {
+  .desk-head, .desk-nav, .desk-foot { display: none; }
+}
+@media (max-width: 540px) {
+  .phone-wrap { padding: 0; }
+  .phone { width: 100vw; height: 100vh; height: 100dvh; padding: 0; border-radius: 0; box-shadow: none; background: #111014; }
+  .screen { border-radius: 0; }
+  .screen-scroll { padding: calc(64px + env(safe-area-inset-top)) 18px calc(86px + env(safe-area-inset-bottom)); }
+  .statusbar { top: max(14px, env(safe-area-inset-top)); left: 22px; right: 22px; }
+  .island { top: calc(max(14px, env(safe-area-inset-top)) + 1px); }
+  .home-indicator { bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(30px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 340px) {
+  .shape-pill .pw-label em { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast, .tool-btn, .desk-nav a { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+<header class="desk-head">
+  <div class="desk-eyebrow">Hyalite 0.5.0 · Playground</div>
+  <h1>Liquid Glass <em>playground.</em></h1>
+</header>
+<nav class="desk-nav" aria-label="Related files">
+  <a href="./index.html">Demo ↗</a>
+</nav>
+<div class="phone-wrap">
+  <div class="phone">
+    <div class="screen" id="screen">
+      <img class="wallpaper" src="./assets/lockscreen.jpg" alt="" draggable="false">
+      <div class="screen-shade" aria-hidden="true"></div>
+      <div class="topscrim" aria-hidden="true"></div>
+      <div class="statusbar" aria-hidden="true">
+        <span class="sb-time" id="statusTime">--:--</span>
+        <span class="sb-icons">
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="none" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1" fill="white"/><rect x="5" y="6" width="3" height="6" rx="1" fill="white"/><rect x="10" y="3" width="3" height="9" rx="1" fill="white"/><rect x="15" y="0" width="3" height="12" rx="1" fill="white"/></svg>
+          <svg width="18" height="13" viewBox="0 0 18 13" fill="none" aria-hidden="true"><path d="M1 4.2C5.5 0.4 12.5 0.4 17 4.2" stroke="white" stroke-width="1.7" stroke-linecap="round"/><path d="M4.2 7.4C7 4.8 11 4.8 13.8 7.4" stroke="white" stroke-width="1.7" stroke-linecap="round"/><circle cx="9" cy="10.6" r="1.5" fill="white"/></svg>
+          <span class="battery" aria-hidden="true"></span>
+        </span>
+      </div>
+      <div class="island" aria-hidden="true"></div>
+      <div class="screen-scroll" id="scroller">
+        <header class="lockhead">
+          <div class="lockglyph" aria-hidden="true"><svg viewBox="0 0 20 22" fill="none"><rect x="3.5" y="9" width="13" height="11" rx="3" stroke="white" stroke-width="1.6"/><path d="M6.5 9V6.5C6.5 4.3 8 2.5 10 2.5C12 2.5 13.5 4.3 13.5 6.5V9" stroke="white" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="14.5" r="1.4" fill="white"/></svg></div>
+          <div class="date" id="date">12月24日 星期四</div>
+          <div class="clock" id="clock">--:--</div>
+          <p class="lockhint">拖动滑块调参 · 向下滑动看折射</p>
+          <div class="locktag">HYALITE 0.5.0 · LIVE REFRACTION LAB</div>
+        </header>
+        <div class="fallback-note" id="fallbackNote" hidden><b>当前环境只显示 CSS 毛玻璃。</b>真折射需要 Chromium 的 SVG backdrop filter：请用桌面 Chrome / Edge、Android Chrome，或鸿蒙 ArkWeb 打开。滑块仍可调数值并复制参数。</div>
+        <main class="tune-board" id="board" aria-label="Glass parameter sliders"></main>
+        <div class="tune-tools">
+          <div class="tool-btns">
+            <button class="tool-btn" id="resetAll" type="button" aria-label="Reset to panel preset">重置</button>
+            <button class="tool-btn primary" id="copyAll" type="button" aria-label="Copy options JSON">复制参数</button>
+          </div>
+          <a class="tool-link" href="./index.html">Demo ↗</a>
+          <div class="engine-note" id="engineNote">Hyalite 0.5.0</div>
+          <details class="options-box" id="optionsBox">
+            <summary>Current options</summary>
+            <pre id="optionsJson"></pre>
+          </details>
+        </div>
+      </div>
+      <div class="home-indicator" aria-hidden="true"></div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+<footer class="desk-foot">
+  <span>Liquid Glass for the Web — parameter playground</span>
+  <span>Hyalite 0.5.0 · MIT</span>
+</footer>
+<noscript><div style="position:fixed;left:20px;right:20px;bottom:20px;z-index:20;padding:14px 16px;border-radius:14px;background:#1b141b;color:#fff;font:14px/1.5 sans-serif;">This playground needs JavaScript. <a href="./index.html" style="color:#f0a4b9;">Open the static demo instead.</a></div></noscript>
+<script src="./vendor/hyalite.js"></script>
+<script src="./src/liquid-glass.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var board = document.getElementById("board");
+  var scroller = document.getElementById("scroller");
+  var clockEl = document.getElementById("clock");
+  var dateEl = document.getElementById("date");
+  var statusTime = document.getElementById("statusTime");
+  var toast = document.getElementById("toast");
+  var fallbackNote = document.getElementById("fallbackNote");
+  var engineNote = document.getElementById("engineNote");
+  var optionsJson = document.getElementById("optionsJson");
+  var optionsBox = document.getElementById("optionsBox");
+
+  if (!board || !scroller || !window.Hyalite || !window.LiquidGlass) return;
+
+  var BASE = window.LiquidGlass.presets.panel;
+  var params = Object.assign({}, BASE);
+  var controls = {};
+  var glass = null;
+
+  var META = {
+    bevel: { name: "倒角宽度", min: 1, max: 160, step: 1, digits: 0, unit: "px" },
+    thickness: { name: "玻璃厚度", min: 0, max: 240, step: 1, digits: 0, unit: "px" },
+    blur: { name: "中心雾化", min: 0, max: 8, step: 0.05, digits: 2, unit: "px" },
+    slope: { name: "折射斜率", min: 0.2, max: 4, step: 0.05, digits: 2, unit: "" },
+    dispersion: { name: "色散", min: 0, max: 4, step: 0.1, digits: 1, unit: "px" },
+    shade: { name: "边缘暗部", min: 0, max: 1.2, step: 0.01, digits: 2, unit: "" },
+    rim: { name: "边缘回光", min: 0, max: 4, step: 0.05, digits: 2, unit: "" },
+    edgeW: { name: "光带宽度", min: 0.5, max: 16, step: 0.1, digits: 1, unit: "px" },
+    sat: { name: "边缘饱和", min: 0, max: 3, step: 0.05, digits: 2, unit: "" },
+    edge: { name: "外圈高光", min: 0, max: 1.2, step: 0.01, digits: 2, unit: "" },
+    light: { name: "光照角度", min: -180, max: 180, step: 1, digits: 0, unit: "°" },
+    smooth: { name: "边缘平滑", min: 0, max: 4, step: 0.1, digits: 1, unit: "px" }
+  };
+
+  var LAYOUT = [
+    { type: "panel", item: { key: "bevel", shape: "panel", radius: "34px" } },
+    { type: "pair", items: [
+      { key: "thickness", shape: "orb", orbMax: "164px" },
+      { key: "blur", shape: "card", radius: "28px", minHeight: "124px", offset: "down" }
+    ] },
+    { type: "pill", item: { key: "slope", shape: "pill", mod: "pill-slope" } },
+    { type: "pair", items: [
+      { key: "dispersion", shape: "card", radius: "30px", minHeight: "136px" },
+      { key: "shade", shape: "orb", orbMax: "150px", offset: "down" }
+    ] },
+    { type: "pill", item: { key: "rim", shape: "pill", mod: "pill-rim" } },
+    { type: "pair", items: [
+      { key: "edgeW", shape: "card", radius: "26px", minHeight: "124px" },
+      { key: "sat", shape: "orb", orbMax: "136px", offset: "down" }
+    ] },
+    { type: "pill", item: { key: "edge", shape: "pill", mod: "pill-edge" } },
+    { type: "pair", items: [
+      { key: "light", shape: "orb", orbMax: "158px" },
+      { key: "smooth", shape: "card", radius: "28px", minHeight: "124px", offset: "down" }
+    ] }
+  ];
+
+  var weekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+  var toastTimer = 0;
+
+  function pad2(num) { return num < 10 ? "0" + num : String(num); }
+
+  function tick() {
+    var now = new Date();
+    var hh = pad2(now.getHours());
+    var mm = pad2(now.getMinutes());
+    if (clockEl) clockEl.textContent = hh + ":" + mm;
+    if (statusTime) statusTime.textContent = hh + ":" + mm;
+    if (dateEl) dateEl.textContent = (now.getMonth() + 1) + "月" + now.getDate() + "日 " + weekdays[now.getDay()];
+  }
+
+  function showToast(message) {
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add("show");
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toast.classList.remove("show"); }, 1900);
+  }
+
+  function formatValue(value, meta) {
+    var text = Number(value).toFixed(meta.digits);
+    return text + (meta.unit ? "<small>" + meta.unit + "</small>" : "");
+  }
+
+  function currentOptions() {
+    var out = {};
+    Object.keys(BASE).forEach(function (key) { out[key] = params[key]; });
+    return out;
+  }
+
+  function renderOptions() {
+    if (optionsJson) optionsJson.textContent = JSON.stringify(currentOptions(), null, 2);
+  }
+
+  function rangeMarkup(key, meta) {
+    return `<input class="tune-range" id="rng-${key}" type="range" min="${meta.min}" max="${meta.max}" step="${meta.step}" value="${params[key]}" data-param="${key}" aria-label="${meta.name} ${key}">`;
+  }
+
+  function makeWidget(spec) {
+    var key = spec.key;
+    var meta = META[key];
+    var el = document.createElement("section");
+    el.className = "tune-widget lg-glass shape-" + spec.shape + " param-" + key;
+    el.setAttribute("data-param", key);
+    if (spec.mod) el.classList.add(spec.mod);
+    if (spec.offset) el.classList.add("offset-down");
+    if (spec.orbMax) el.style.setProperty("--orb-max", spec.orbMax);
+    if (spec.radius) el.style.setProperty("--lg-radius", spec.radius);
+    if (spec.minHeight) el.style.setProperty("min-height", spec.minHeight);
+
+    var label = `<label class="pw-label" for="rng-${key}"><b>${meta.name}</b><em>${key}</em></label>`;
+    var range = rangeMarkup(key, meta);
+    var value = `<output class="pw-value" id="val-${key}" for="rng-${key}"></output>`;
+    var scale = `<div class="pw-scale"><span>${meta.min}</span><span>${meta.max}</span></div>`;
+
+    if (spec.shape === "pill") {
+      el.innerHTML = label + range + value;
+    } else if (spec.shape === "orb") {
+      el.innerHTML = label + value + range + scale;
+    } else {
+      el.innerHTML = `<div class="pw-head">${label}${value}</div>` + range + scale;
+    }
+    return el;
+  }
+
+  function registerWidget(spec, root) {
+    var key = spec.key;
+    var meta = META[key];
+    var input = root.querySelector(".tune-range");
+    var output = root.querySelector(".pw-value");
+    if (!input || !output) return;
+    var pct = ((Number(input.value) - meta.min) / (meta.max - meta.min)) * 100;
+    input.style.setProperty("--fill", pct.toFixed(1) + "%");
+    output.innerHTML = formatValue(input.value, meta);
+    controls[key] = { input: input, output: output };
+  }
+
+  function build() {
+    LAYOUT.forEach(function (row) {
+      if (row.type === "pair") {
+        var wrap = document.createElement("div");
+        wrap.className = "tune-pair";
+        row.items.forEach(function (item) {
+          var widget = makeWidget(item);
+          if (item.shape === "card") widget.classList.add("grow");
+          wrap.appendChild(widget);
+          registerWidget(item, widget);
+        });
+        board.appendChild(wrap);
+      } else {
+        var single = makeWidget(row.item);
+        board.appendChild(single);
+        registerWidget(row.item, single);
+      }
+    });
+  }
+
+  function applyAllToUi() {
+    Object.keys(META).forEach(function (key) {
+      var control = controls[key];
+      if (!control) return;
+      var meta = META[key];
+      var value = params[key];
+      control.input.value = value;
+      var pct = ((Number(value) - meta.min) / (meta.max - meta.min)) * 100;
+      control.input.style.setProperty("--fill", pct.toFixed(1) + "%");
+      control.output.innerHTML = formatValue(value, meta);
+    });
+  }
+
+  function applyAllToGlass() {
+    try { window.Hyalite.setOpts(currentOptions()); } catch (error) {}
+  }
+
+  function resetAll() {
+    Object.keys(BASE).forEach(function (key) { params[key] = BASE[key]; });
+    applyAllToUi();
+    renderOptions();
+    applyAllToGlass();
+    showToast("已恢复 panel 预设");
+  }
+
+  function legacyCopy(text) {
+    var field = document.createElement("textarea");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.left = "-9999px";
+    field.style.top = "0";
+    document.body.appendChild(field);
+    field.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (error) { ok = false; }
+    document.body.removeChild(field);
+    return ok;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  board.addEventListener("input", function (event) {
+    var input = event.target;
+    if (!input || !input.classList || !input.classList.contains("tune-range")) return;
+    var key = input.getAttribute("data-param");
+    var meta = META[key];
+    if (!meta) return;
+    var value = Number(input.value);
+    params[key] = value;
+    var pct = ((value - meta.min) / (meta.max - meta.min)) * 100;
+    input.style.setProperty("--fill", pct.toFixed(1) + "%");
+    var control = controls[key];
+    if (control && control.output) control.output.innerHTML = formatValue(value, meta);
+    renderOptions();
+    var update = {};
+    update[key] = value;
+    try { window.Hyalite.setOpts(update); } catch (error) {}
+  });
+
+  var resetButton = document.getElementById("resetAll");
+  var copyButton = document.getElementById("copyAll");
+  if (resetButton) resetButton.addEventListener("click", resetAll);
+  if (copyButton) copyButton.addEventListener("click", function () {
+    var text = JSON.stringify(currentOptions(), null, 2);
+    copyText(text).then(function (ok) {
+      if (ok) showToast("参数已复制");
+      else {
+        if (optionsBox) optionsBox.open = true;
+        showToast("自动复制失败，已展开 JSON");
+      }
+    });
+  });
+
+  build();
+  renderOptions();
+  tick();
+  window.setInterval(tick, 1000);
+
+  glass = window.LiquidGlass.init({
+    selector: ".tune-widget",
+    scope: board,
+    root: scroller,
+    rootMargin: "280px 0px",
+    threshold: 0,
+    storageKey: "lg-playground",
+    defaultEnabled: true,
+    watchMutations: false,
+    options: function () { return currentOptions(); }
+  });
+
+  if (fallbackNote) fallbackNote.hidden = !!glass.supported;
+  if (engineNote) {
+    if (glass.supported) {
+      engineNote.textContent = "Hyalite 0.5.0 · live SVG refraction" + (glass.forced ? " · WebView adapter active" : "");
+    } else {
+      engineNote.textContent = "CSS blur fallback · Chromium / ArkWeb recommended";
+    }
+  }
+})();
+</script>
+</body>
+</html>
